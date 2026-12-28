@@ -1,13 +1,11 @@
 package com.javiersc.storybook.gradle.internal
 
-import groovy.json.JsonSlurper
 import java.io.File
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
@@ -20,7 +18,7 @@ import org.gradle.work.DisableCachingByDefault
 @DisableCachingByDefault(because = "It is fast")
 internal abstract class StorybookGenerateTask : DefaultTask() {
 
-    @get:InputDirectory
+    @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val catalog: DirectoryProperty
 
@@ -28,6 +26,11 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val usages: ConfigurableFileCollection
+
+    /** The catalogs of the modules whose components are shown too. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val modules: ConfigurableFileCollection
 
     @get:Input @get:Optional abstract val packagePrefix: Property<String>
 
@@ -109,7 +112,7 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
 
     private fun read(): List<StorybookStory> {
         val uses: Map<String, Int> =
-            storyUses(entries(), usages.files.flatMap { it.listFiles().orEmpty().asList() })
+            storyUses(catalogs(listOf(catalog.get().asFile)), jsonFiles(usages.files))
         return entries()
             .flatMap { entry ->
                 // The offsets of the compiler count every line ending as one character
@@ -131,15 +134,17 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
             .sortedBy { it.id }
     }
 
+    /** The ones of this project, and what the other modules let it call. */
     private fun entries(): List<Map<*, *>> {
-        val entries: List<Map<*, *>> =
-            catalog
-                .get()
-                .asFile
-                .listFiles()
-                .orEmpty()
-                .map { JsonSlurper().parse(it, "UTF-8") as Map<*, *> }
-                .filter { File(it.text("source")).exists() }
+        val local: List<Map<*, *>> = catalogs(listOf(catalog.get().asFile))
+        val others: List<Map<*, *>> =
+            catalogs(modules.files).map { entry ->
+                entry +
+                    listOf("stories", "themes", "assets").associateWith { key ->
+                        entry.maps(key).filter { it["public"] == true }
+                    }
+            }
+        val entries: List<Map<*, *>> = local + others
         val errors: List<String> = entries.flatMap { it["errors"] as List<*> }.map { "$it" }
         check(errors.isEmpty()) { errors.joinToString("\n") }
         return entries

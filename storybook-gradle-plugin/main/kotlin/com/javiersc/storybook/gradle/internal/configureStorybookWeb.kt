@@ -5,6 +5,7 @@ import com.javiersc.storybook.gradle.StorybookExtension
 import java.io.File
 import org.gradle.api.Project
 import org.gradle.api.file.Directory
+import org.gradle.api.file.DuplicatesStrategy
 import org.gradle.api.file.FileCollection
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Sync
@@ -19,6 +20,7 @@ internal fun configureStorybookWeb(
     project: Project,
     extension: StorybookExtension,
     usages: FileCollection,
+    modules: FileCollection,
 ) {
     val build = project.layout.buildDirectory
     val web = build.dir("storybook/web")
@@ -28,6 +30,7 @@ internal fun configureStorybookWeb(
                 task.dependsOn("compileKotlinWasmJs")
                 task.catalog.set(build.dir("storybook/catalog"))
                 task.usages.from(usages)
+                task.modules.from(modules)
                 task.packagePrefix.set(extension.packagePrefix)
                 task.generated.set(build.dir("storybook/generated"))
                 task.web.set(web)
@@ -99,6 +102,9 @@ private fun registerPainter(
                     "kotlin-multiplatform-resources/aggregated-resources/wasmJs/composeResources"
                 )
             )
+            // The ones of the modules that are only painted aren't in the list of the above
+            task.from(storybookModuleResources(project))
+            task.duplicatesStrategy = DuplicatesStrategy.EXCLUDE
             task.into(web.map { it.dir("public/composeResources") })
         }
     return project.tasks.register("storybookPainter", NpmTask::class.java) { task ->

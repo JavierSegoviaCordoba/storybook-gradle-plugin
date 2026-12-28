@@ -60,8 +60,12 @@ storybook { aggregator(":storybook") } // the root project without it
 // build.gradle.kts of the aggregator, the only one that declares something
 plugins {
     kotlin("multiplatform")
+    kotlin("plugin.compose")
+    id("org.jetbrains.compose")
     id("com.javiersc.storybook") version "<version>"
 }
 ```
 
 Every other Kotlin Multiplatform module is counted without touching it, however Kotlin is declared.
+The aggregator shows the public components, screens, themes, icons and images of the modules with a
+`wasmJs` target.

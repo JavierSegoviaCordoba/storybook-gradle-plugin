@@ -24,7 +24,8 @@ internal fun storyAssets(file: IrFile): List<String> =
             if (owner == null) "${file.packageFqName.asString()}.$name"
             else "${owner.kotlinFqName.asString()}.$name"
         kind(property)?.let {
-            """{"name":${name.json()},"call":${call.json()},"type":${it.json()}}"""
+            """{"name":${name.json()},"call":${call.json()},"type":${it.json()},""" +
+                """"public":${isPublic(property)}}"""
         }
     }
 
@@ -51,6 +52,12 @@ private fun kind(property: IrProperty): String? {
         else -> null
     }
 }
+
+private fun isPublic(property: IrProperty): Boolean =
+    property.visibility == DescriptorVisibilities.PUBLIC &&
+        (property.parent as? IrClass)?.visibility.let {
+            it == null || it == DescriptorVisibilities.PUBLIC
+        }
 
 internal const val IMAGE_VECTOR: String = "androidx.compose.ui.graphics.vector.ImageVector"
 

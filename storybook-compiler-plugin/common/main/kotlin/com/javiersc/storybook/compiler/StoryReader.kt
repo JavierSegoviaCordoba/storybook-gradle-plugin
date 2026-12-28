@@ -37,6 +37,7 @@ internal class StoryReader(
         } else {
             """{"package":${packageName.json()},"function":${name.json()},""" +
                 """"group":${argument("group").json()},"name":${argument("name").json()},""" +
+                """"public":${function.visibility == DescriptorVisibilities.PUBLIC},""" +
                 """"parameters":[${written.joinToString(",")}],""" +
                 """"screen":${screen != null},""" +
                 """"start":${function.writtenStart},"end":${function.endOffset}}"""
@@ -57,7 +58,8 @@ internal class StoryReader(
             null
         } else {
             """{"package":${packageName.json()},"function":${name.json()},""" +
-                """"content":${content.json()},"parameters":[${written.joinToString(",")}]}"""
+                """"content":${content.json()},"parameters":[${written.joinToString(",")}],""" +
+                """"public":${function.visibility == DescriptorVisibilities.PUBLIC}}"""
         }
     }
 
