@@ -17,9 +17,11 @@ internal fun painterKotlin(
     stories: List<StorybookStory>,
     theme: StorybookTheme?,
     assets: List<StorybookAsset> = emptyList(),
+    groups: List<StorybookTokens> = emptyList(),
 ): String = buildString {
     appendLine(PAINTER_HEADER)
     appendLine(PAINTER_ICONS)
+    appendLine(PAINTER_TOKENS)
     // A screen fills the canvas
     val screens: String = stories.filter { it.isScreen }.joinToString { "\"${it.id}\"" }
     // Read when they are drawn: they can't be built before the drawing engine is loaded
@@ -51,6 +53,14 @@ internal fun painterKotlin(
     appendLine("@Composable")
     appendLine("private fun Story(id: String, values: Map<String, String>) {")
     appendLine("    when (id) {")
+    for (group in groups) {
+        appendLine("        \"${group.id}\" ->")
+        appendLine("            TokenPage(listOf(")
+        for (token in group.tokens) {
+            appendLine("                \"${token.name}\" to ${token.read},")
+        }
+        appendLine("            ))")
+    }
     for (story in stories) {
         appendLine("        \"${story.id}\" ->")
         appendLine("            ${story.packageName}.${story.function}(")

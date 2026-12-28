@@ -28,6 +28,7 @@ internal fun configureStorybookWeb(project: Project, extension: StorybookExtensi
                 task.docs.set(extension.docs.orElse(true))
                 task.components.set(extension.components.orElse(true))
                 task.screens.set(extension.screens.orElse(false))
+                task.tokens.set(extension.tokens.orElse(true))
                 task.module.set(linked(project).flatMap { it.compilerOptions.moduleName })
                 task.linked.set(packaged(project).map { it.invariantSeparatorsPath })
             }

@@ -22,6 +22,7 @@ storybook {
     docs(false) // without the page of documentation of each component, on by default
     components(false) // without the @StoryComponent, on by default
     screens(true) // with the @StoryScreen, off by default
+    tokens(false) // without the pages of the colors, sizes and text styles of the theme
 }
 ```
 

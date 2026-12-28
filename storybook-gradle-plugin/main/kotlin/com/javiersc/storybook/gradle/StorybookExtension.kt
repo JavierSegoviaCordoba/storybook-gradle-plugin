@@ -25,6 +25,13 @@ public abstract class StorybookExtension {
         screens.set(enabled)
     }
 
+    /** A page per group of tokens of the theme, as its colors. On by default. */
+    public abstract val tokens: Property<Boolean>
+
+    public fun tokens(enabled: Boolean) {
+        tokens.set(enabled)
+    }
+
     public fun docs(enabled: Boolean) {
         docs.set(enabled)
     }

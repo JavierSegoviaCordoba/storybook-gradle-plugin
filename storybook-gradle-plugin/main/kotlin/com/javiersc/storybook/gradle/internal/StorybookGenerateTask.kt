@@ -30,6 +30,8 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
 
     @get:Input abstract val screens: Property<Boolean>
 
+    @get:Input abstract val tokens: Property<Boolean>
+
     @get:Input abstract val module: Property<String>
 
     /** Where Kotlin puts what it links, that Vite packs. */
@@ -53,8 +55,12 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
                 .flatMap { it.maps("assets") }
                 .map { StorybookAsset(name = it.text("name"), call = it.text("call")) }
                 .sortedBy { it.name }
+        val groups: List<StorybookTokens> = if (tokens.get()) tokenGroups() else emptyList()
         val generatedFolder: File = generated.get().asFile.apply { deleteRecursively() }
-        generatedFolder.write("kotlin/StorybookPainter.kt", painterKotlin(stories, theme, assets))
+        generatedFolder.write(
+            "kotlin/StorybookPainter.kt",
+            painterKotlin(stories, theme, assets, groups),
+        )
         generatedFolder.write("resources/index.html", painterHtml(module.get()))
         val webFolder: File = web.get().asFile
         webFolder.resolve("stories").deleteRecursively()
@@ -74,6 +80,9 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
             ".storybook/components.js",
             componentsJs(stories, prefix) + assetsJs(assets),
         )
+        for (group in groups) {
+            webFolder.write("stories/tokens.${group.name}.stories.js", tokensJs(group))
+        }
         for (story in stories) {
             webFolder.write(
                 "stories/${story.id}.stories.js",
@@ -152,6 +161,20 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
                     },
             )
         }
+
+    private fun tokenGroups(): List<StorybookTokens> =
+        entries()
+            .flatMap { it.maps("tokens") }
+            .map { group ->
+                StorybookTokens(
+                    name = group.text("name"),
+                    tokens =
+                        group.maps("tokens").map { token ->
+                            StorybookToken(name = token.text("name"), read = token.text("read"))
+                        },
+                )
+            }
+            .sortedBy { it.name }
 
     private fun theme(): StorybookTheme? {
         val themes: List<StorybookTheme> =
