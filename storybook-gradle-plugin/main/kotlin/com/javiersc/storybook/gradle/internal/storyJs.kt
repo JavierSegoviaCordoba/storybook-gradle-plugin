@@ -7,8 +7,7 @@ internal fun List<StorybookStory>.commonPackagePrefix(): String {
     // The last part is kept, so a single package still has its folder
     var length = 0
     while (
-        packages.all { it.size > length + 1 } &&
-            packages.map { it[length] }.distinct().size == 1
+        packages.all { it.size > length + 1 } && packages.map { it[length] }.distinct().size == 1
     ) {
         length++
     }
@@ -48,7 +47,11 @@ internal fun storyJs(story: StorybookStory, prefix: String): String {
             }
     val parameters: List<Map<String, String>> =
         story.parameters.map {
-            mapOf("name" to it.name, "type" to it.type, "enum" to it.enumClass.substringAfterLast('.'))
+            mapOf(
+                "name" to it.name,
+                "type" to it.type,
+                "enum" to it.enumClass.substringAfterLast('.'),
+            )
         }
     fun json(value: Any): String = JsonOutput.toJson(value)
     return """

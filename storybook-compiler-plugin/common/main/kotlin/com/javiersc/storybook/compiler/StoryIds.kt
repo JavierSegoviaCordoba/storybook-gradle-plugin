@@ -8,8 +8,7 @@ internal object StoryIds {
     val component: ClassId = id("StoryComponent")
     val value: ClassId = id("StoryValue")
 
-    private fun id(name: String) =
-        ClassId(FqName("com.javiersc.storybook"), Name.identifier(name))
+    private fun id(name: String) = ClassId(FqName("com.javiersc.storybook"), Name.identifier(name))
 }
 
 internal fun String.json(): String = buildString {

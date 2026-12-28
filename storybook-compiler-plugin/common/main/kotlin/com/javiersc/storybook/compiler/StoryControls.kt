@@ -78,11 +78,12 @@ internal class StoryControls(private val session: FirSession) {
     }
 
     private fun enum(type: ConeKotlinType): StoryControl? {
-        val symbol = type.toRegularClassSymbol(session) ?: return null
-        if (!symbol.isEnumClass) return null
-        val entries: List<String> =
-            symbol.fir.collectEnumEntries(session).map { it.name.asString() }
-        val name: String = symbol.classId.asSingleFqName().asString()
-        return StoryControl("enum", entries.first(), entries, name)
+        val symbol = type.toRegularClassSymbol(session)?.takeIf { it.isEnumClass }
+        return symbol?.let {
+            val entries: List<String> =
+                it.fir.collectEnumEntries(session).map { entry -> entry.name.asString() }
+            val name: String = it.classId.asSingleFqName().asString()
+            StoryControl("enum", entries.first(), entries, name)
+        }
     }
 }
