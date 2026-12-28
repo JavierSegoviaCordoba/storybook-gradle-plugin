@@ -1,15 +1,14 @@
 package com.javiersc.storybook.compiler
 
-import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
-import org.jetbrains.kotlin.name.Name
 
 internal object StoryIds {
-    val component: ClassId = id("StoryComponent")
-    val theme: ClassId = id("StoryTheme")
-    val value: ClassId = id("StoryValue")
+    val component: FqName = id("StoryComponent")
+    val theme: FqName = id("StoryTheme")
+    val value: FqName = id("StoryValue")
+    val composable = FqName("androidx.compose.runtime.Composable")
 
-    private fun id(name: String) = ClassId(FqName("com.javiersc.storybook"), Name.identifier(name))
+    private fun id(name: String) = FqName("com.javiersc.storybook.$name")
 }
 
 internal fun String.json(): String = buildString {

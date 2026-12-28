@@ -31,3 +31,9 @@ build that passes says nothing about what is seen.
 
 The versions are in `gradle/libs.versions.toml`, and the build is configured with
 [Hubdle](https://github.com/JavierSegoviaCordoba/hubdle).
+
+## Compiler
+
+- Facts about the code come from the compiler, never from matching generated text.
+- The catalog is read in IR, so nothing runs in the IDE. It runs before the Compose plugin
+  (`-Xcompiler-plugin-order`), which rewrites signatures and default values.

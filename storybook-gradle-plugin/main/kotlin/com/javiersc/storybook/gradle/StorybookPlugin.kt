@@ -41,6 +41,11 @@ public class StorybookPlugin : KotlinCompilerPluginSupportPlugin {
         val catalog: File = project.layout.buildDirectory.dir("storybook/catalog").get().asFile
         kotlinCompilation.compileTaskProvider.configure { task ->
             task.outputs.dir(catalog).withPropertyName("storybookCatalog")
+            // Compose rewrites the signatures and defaults of the composables, which are read
+            // before
+            task.compilerOptions.freeCompilerArgs.add(
+                "-Xcompiler-plugin-order=${getCompilerPluginId()}>$COMPOSE"
+            )
         }
         return project.provider { listOf(SubpluginOption("catalog", catalog.absolutePath)) }
     }
@@ -53,3 +58,5 @@ public class StorybookPlugin : KotlinCompilerPluginSupportPlugin {
     private val version: String
         get() = javaClass.getResource("/storybook-version.txt")!!.readText().trim()
 }
+
+private const val COMPOSE = "androidx.compose.compiler.plugins.kotlin"
