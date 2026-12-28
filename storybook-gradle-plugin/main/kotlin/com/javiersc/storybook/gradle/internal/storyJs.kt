@@ -25,7 +25,8 @@ internal fun storyJs(story: StorybookStory, prefix: String): String {
         story.parameters.associate { parameter ->
             parameter.name to
                 when (parameter.type) {
-                    "string" -> mapOf("control" to "text")
+                    "string",
+                    "string?" -> mapOf("control" to "text")
                     "boolean" -> mapOf("control" to "boolean")
                     "enum" -> mapOf("control" to "select", "options" to parameter.options)
                     "action",

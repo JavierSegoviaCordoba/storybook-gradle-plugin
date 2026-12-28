@@ -23,6 +23,7 @@ enum class CardTone {
 @Composable
 fun Card(
     title: String,
+    subtitle: String? = null,
     icon: ImageVector,
     modifier: Modifier = Modifier,
     tone: CardTone = CardTone.Neutral,
@@ -36,6 +37,7 @@ fun Card(
             Image(rememberVectorPainter(icon), contentDescription = null)
             BasicText(title, Modifier.padding(start = 8.dp))
         }
+        subtitle?.let { BasicText(it) }
         content()
     }
 }

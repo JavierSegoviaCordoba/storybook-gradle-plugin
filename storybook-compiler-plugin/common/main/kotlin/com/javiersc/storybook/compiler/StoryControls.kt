@@ -6,6 +6,7 @@ import org.jetbrains.kotlin.fir.declarations.collectEnumEntries
 import org.jetbrains.kotlin.fir.declarations.getAnnotationByClassId
 import org.jetbrains.kotlin.fir.declarations.getStringArgument
 import org.jetbrains.kotlin.fir.declarations.utils.isEnumClass
+import org.jetbrains.kotlin.fir.expressions.FirExpression
 import org.jetbrains.kotlin.fir.expressions.FirLiteralExpression
 import org.jetbrains.kotlin.fir.expressions.FirPropertyAccessExpression
 import org.jetbrains.kotlin.fir.references.FirNamedReference
@@ -30,6 +31,7 @@ internal data class StoryControl(
         type !in listOf("slot", "icon") &&
             (type == "action" ||
                 written(parameter, session) != null ||
+                (type == "string?" && isNull(parameter.defaultValue)) ||
                 kotlinDefault(parameter) != null)
 
     /** The value of `@StoryValue`, or else the default of Kotlin, or else [fallback]. */
@@ -43,6 +45,9 @@ internal data class StoryControl(
             else -> fallback
         }
     }
+
+    private fun isNull(default: FirExpression?): Boolean =
+        default is FirLiteralExpression && default.value == null
 
     private fun written(parameter: FirValueParameter, session: FirSession): String? =
         parameter
@@ -87,7 +92,9 @@ internal class StoryControls(private val session: FirSession) {
         val callback: Boolean = id.startsWith("kotlin.Function") && returnsUnit(type)
         return when {
             callback -> StoryControl("action", "", arguments = type.typeArguments.size - 1)
-            type.isMarkedNullable -> null
+            // Empty in Storybook is null in the component
+            type.isMarkedNullable ->
+                if (id == "kotlin.String") StoryControl("string?", "") else null
             id == "kotlin.String" -> StoryControl("string", name)
             id == "kotlin.Boolean" -> StoryControl("boolean", "false")
             id == "kotlin.Int" -> StoryControl("int", "0")

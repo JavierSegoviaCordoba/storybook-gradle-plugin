@@ -93,6 +93,9 @@ internal val STORY_JS: String =
 
     const written = (parameter, value) => {
       if (parameter.type === 'string') return JSON.stringify(value).replaceAll('${'$'}', '\\${'$'}');
+      if (parameter.type === 'string?') {
+        return value ? written({ type: 'string' }, value) : 'null';
+      }
       if (parameter.type === 'enum') return `${'$'}{parameter.enum}.${'$'}{value}`;
       if (parameter.type === 'action') return '{}';
       if (parameter.type === 'slot') return '{ … }';

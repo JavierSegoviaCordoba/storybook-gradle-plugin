@@ -53,6 +53,7 @@ private fun StorybookParameter.argument(key: String = name): String {
     val fallback: String = value.kotlinText()
     return when (type) {
         "string" -> "$read ?: $fallback"
+        "string?" -> "($read ?: $fallback).ifEmpty { null }"
         "boolean" -> "($read ?: $fallback).toBoolean()"
         "int" -> "($read ?: $fallback).toIntOrNull() ?: 0"
         "float" -> "($read ?: $fallback).toFloatOrNull() ?: 0f"
