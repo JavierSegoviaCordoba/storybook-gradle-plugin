@@ -23,6 +23,7 @@ internal val PAINTER_HEADER: String =
     import androidx.compose.ui.graphics.painter.Painter
     import androidx.compose.ui.graphics.vector.ImageVector
     import androidx.compose.ui.graphics.vector.path
+    import androidx.compose.ui.text.TextStyle
     import androidx.compose.ui.unit.dp
     import androidx.compose.ui.window.ComposeViewport
     import kotlin.js.ExperimentalWasmJsInterop
@@ -65,7 +66,12 @@ internal val PAINTER_HEADER: String =
     /** Stands for the content that the component receives. */
     @Composable
     private fun Slot(name: String) {
-        BasicText(name, Modifier.background(Color(0x22808080)).padding(12.dp))
+        // A mid grey is read on a light theme and on a dark one
+        BasicText(
+            name,
+            Modifier.background(Color(0x22808080)).padding(12.dp),
+            TextStyle(color = Color(0xFF8A8A8A)),
+        )
     }
 
     private val sampleIcon: ImageVector =
