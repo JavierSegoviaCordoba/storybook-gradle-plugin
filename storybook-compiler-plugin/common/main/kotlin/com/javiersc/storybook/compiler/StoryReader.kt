@@ -26,7 +26,8 @@ internal class StoryReader(private val session: FirSession) {
             annotation.getStringArgument(Name.identifier(key)).orEmpty()
         return """{"package":${packageName.json()},"function":${name.json()},""" +
             """"group":${argument("group").json()},"name":${argument("name").json()},""" +
-            """"parameters":[${parameters.joinToString(",")}]}"""
+            """"parameters":[${parameters.joinToString(",")}],""" +
+            """"start":${function.source?.startOffset},"end":${function.source?.endOffset}}"""
     }
 
     private fun parameter(function: String, parameter: FirValueParameter, report: Report): String? {

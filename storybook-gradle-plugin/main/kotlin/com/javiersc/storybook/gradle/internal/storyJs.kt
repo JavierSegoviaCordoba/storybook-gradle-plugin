@@ -59,6 +59,7 @@ internal fun storyJs(story: StorybookStory, prefix: String): String {
         |  argTypes: ${json(controls)},
         |  args: ${json(args)},
         |  parameters: {
+        |    generated: ${json(story.code)},
         |    docs: { source: { language: 'kotlin', transform: code(${json(story.function)}, ${json(parameters)}) } },
         |  },
         |};

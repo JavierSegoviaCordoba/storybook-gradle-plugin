@@ -6,6 +6,8 @@ internal data class StorybookStory(
     val group: String,
     val name: String,
     val parameters: List<StorybookParameter>,
+    /** The whole function, as written. */
+    val code: String,
 ) {
     val id: String = "$packageName.$function"
 }

@@ -42,6 +42,7 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
         webFolder.write("package.json", PACKAGE_JSON)
         webFolder.write(".storybook/main.js", MAIN_JS)
         webFolder.write(".storybook/preview.js", previewJs(docs.get()))
+        webFolder.write(".storybook/manager.js", MANAGER_JS)
         webFolder.write("story.js", STORY_JS)
         val prefix: String = packagePrefix.orNull ?: stories.commonPackagePrefix()
         for (story in stories) {
@@ -51,8 +52,12 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
 
     private fun read(): List<StorybookStory> =
         entries()
-            .flatMap { it.maps("stories") }
-            .map { story ->
+            .flatMap { entry ->
+                // The offsets of the compiler count every line ending as one character
+                val source: String = File(entry.text("source")).readText().replace("\r\n", "\n")
+                entry.maps("stories").map { story -> story to source }
+            }
+            .map { (story, source) ->
                 StorybookStory(
                     packageName = story.text("package"),
                     function = story.text("function"),
@@ -68,6 +73,7 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
                                 options = (parameter["options"] as List<*>).map { "$it" },
                             )
                         },
+                    code = source.substring(story.number("start"), story.number("end")),
                 )
             }
             .sortedBy { it.id }
@@ -87,6 +93,8 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
     }
 
     private fun Map<*, *>.text(key: String): String = get(key) as String
+
+    private fun Map<*, *>.number(key: String): Int = (get(key) as Number).toInt()
 
     private fun Map<*, *>.maps(key: String): List<Map<*, *>> =
         (get(key) as List<*>).map { it as Map<*, *> }
