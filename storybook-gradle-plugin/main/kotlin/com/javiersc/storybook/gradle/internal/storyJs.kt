@@ -21,20 +21,8 @@ internal fun storyJs(story: StorybookStory, prefix: String): String {
         }
     val name: String = story.name.ifEmpty { story.function }
     val title: String = listOf(folder, name).filter { it.isNotEmpty() }.joinToString("/")
-    val controls: Map<String, Any> =
-        story.parameters.associate { parameter ->
-            parameter.name to
-                when (parameter.type) {
-                    "string",
-                    "string?" -> mapOf("control" to "text")
-                    "boolean" -> mapOf("control" to "boolean")
-                    "enum",
-                    "sealed" -> mapOf("control" to "select", "options" to parameter.options)
-                    "action",
-                    "sample" -> mapOf("control" to false)
-                    else -> mapOf("control" to "number")
-                }
-        }
+    val kdoc: Kdoc = kdocOf(story.code)
+    val controls: Map<String, Any> = controls(story, kdoc)
     val args: Map<String, Any> =
         story.parameters
             .filter { it.type !in listOf("action", "sample") }
@@ -57,6 +45,12 @@ internal fun storyJs(story: StorybookStory, prefix: String): String {
             )
         }
     fun json(value: Any): String = JsonOutput.toJson(value)
+    val source: String =
+        "source: { language: 'kotlin', transform: " +
+            "code(${json(story.function)}, ${json(parameters)}) }"
+    val description: String =
+        if (kdoc.description.isEmpty()) ""
+        else "description: { component: ${json(kdoc.description)} }, "
     return """
         |import { code, paint } from '../story.js';
         |
@@ -66,11 +60,30 @@ internal fun storyJs(story: StorybookStory, prefix: String): String {
         |  args: ${json(args)},
         |  parameters: {
         |    generated: ${json(story.code)},
-        |    docs: { source: { language: 'kotlin', transform: code(${json(story.function)}, ${json(parameters)}) } },
+        |    docs: { $description$source },
         |  },
         |};
         |
         |export const Story = { name: ${json(name)}, render: paint(${json(story.id)}) };
         |"""
         .trimMargin()
+}
+
+private fun controls(story: StorybookStory, kdoc: Kdoc): Map<String, Any> {
+    return story.parameters.associate { parameter ->
+        val control: Map<String, Any> =
+            when (parameter.type) {
+                "string",
+                "string?" -> mapOf("control" to "text")
+                "boolean" -> mapOf("control" to "boolean")
+                "enum",
+                "sealed" -> mapOf("control" to "select", "options" to parameter.options)
+                "action",
+                "sample" -> mapOf("control" to false)
+                else -> mapOf("control" to "number")
+            }
+        val description: String? = kdoc.parameters[parameter.name]
+        parameter.name to
+            if (description == null) control else control + ("description" to description)
+    }
 }

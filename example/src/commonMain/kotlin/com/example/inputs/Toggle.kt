@@ -13,6 +13,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.javiersc.storybook.StoryComponent
 
+/**
+ * A switch between two states.
+ *
+ * The colour shows whether it is on.
+ *
+ * @param checked whether it is on
+ */
 @StoryComponent
 @Composable
 fun Toggle(checked: Boolean = false, onCheckedChange: (Boolean) -> Unit) {

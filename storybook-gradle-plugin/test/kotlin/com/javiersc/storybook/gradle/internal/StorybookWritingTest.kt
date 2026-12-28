@@ -75,4 +75,23 @@ class StorybookWritingTest {
         arguments: Int = 0,
         samples: List<String> = emptyList(),
     ) = StorybookParameter(name, type, value, enumClass, options, arguments, samples)
+
+    @Test
+    fun `the KDoc describes the component and its parameters`() {
+        val code =
+            """
+            |/**
+            | * A switch.
+            | *
+            | * @param checked whether it
+            | *   is on
+            | */
+            |fun A()
+            """
+                .trimMargin()
+        val kdoc: Kdoc = kdocOf(code)
+
+        kdoc.description shouldBe "A switch."
+        kdoc.parameters shouldBe mapOf("checked" to "whether it is on")
+    }
 }
