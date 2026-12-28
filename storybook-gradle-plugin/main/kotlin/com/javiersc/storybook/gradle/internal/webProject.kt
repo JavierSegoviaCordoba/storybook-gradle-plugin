@@ -8,7 +8,11 @@ internal val PACKAGE_JSON: String =
       "name": "storybook",
       "private": true,
       "type": "module",
-      "scripts": { "dev": "storybook dev -p 6006", "build": "storybook build -o ../site" },
+      "scripts": {
+        "dev": "storybook dev -p 6006",
+        "build": "storybook build -o ../site",
+        "painter": "vite build --config painter.vite.js"
+      },
       "devDependencies": {
         "@storybook/addon-docs": "11.1.1",
         "@storybook/html-vite": "11.1.1",
@@ -16,6 +20,28 @@ internal val PACKAGE_JSON: String =
         "vite": "8.4.6"
       }
     }
+    """
+        .trimIndent()
+
+/** Packs what draws the stories, resolving the libraries of JavaScript that Kotlin installed. */
+internal fun painterViteJs(linked: String): String =
+    """
+    import { fileURLToPath } from 'node:url';
+
+    const here = (path) => fileURLToPath(new URL(path, import.meta.url));
+
+    export default {
+      root: ${JsonOutput.toJson(linked)},
+      base: './',
+      publicDir: here('./public'),
+      logLevel: 'warn',
+      build: {
+        outDir: here('./painter'),
+        emptyOutDir: true,
+        target: 'esnext',
+        minify: false,
+      },
+    };
     """
         .trimIndent()
 
@@ -96,10 +122,9 @@ internal val STORY_JS: String =
       if (parameter.type === 'string?') {
         return value ? written({ type: 'string' }, value) : 'null';
       }
-      if (parameter.type === 'enum') return `${'$'}{parameter.enum}.${'$'}{value}`;
+      if (parameter.type === 'enum' || parameter.type === 'sealed') return `${'$'}{parameter.enum}.${'$'}{value}`;
       if (parameter.type === 'action') return '{}';
-      if (parameter.type === 'slot') return '{ … }';
-      if (parameter.type === 'icon') return 'icon';
+      if (parameter.type === 'sample') return '…';
       if (parameter.type === 'float') return `${'$'}{value}f`;
       return String(value);
     };

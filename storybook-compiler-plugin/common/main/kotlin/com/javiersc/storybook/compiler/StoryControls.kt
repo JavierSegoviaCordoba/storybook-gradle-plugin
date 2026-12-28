@@ -6,15 +6,14 @@ import org.jetbrains.kotlin.fir.declarations.collectEnumEntries
 import org.jetbrains.kotlin.fir.declarations.getAnnotationByClassId
 import org.jetbrains.kotlin.fir.declarations.getStringArgument
 import org.jetbrains.kotlin.fir.declarations.utils.isEnumClass
+import org.jetbrains.kotlin.fir.declarations.utils.isSealed
 import org.jetbrains.kotlin.fir.expressions.FirExpression
 import org.jetbrains.kotlin.fir.expressions.FirLiteralExpression
 import org.jetbrains.kotlin.fir.expressions.FirPropertyAccessExpression
 import org.jetbrains.kotlin.fir.references.FirNamedReference
 import org.jetbrains.kotlin.fir.resolve.toRegularClassSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
-import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.isMarkedNullable
-import org.jetbrains.kotlin.fir.types.type
 import org.jetbrains.kotlin.name.Name
 
 /** How a type is chosen in Storybook, and the value it has without any other. */
@@ -25,10 +24,12 @@ internal data class StoryControl(
     val enumClass: String = "",
     /** How many values a callback receives. */
     val arguments: Int = 0,
+    /** The Kotlin of each option of a sealed type, or of what has no control. */
+    val samples: List<String> = emptyList(),
 ) {
     /** Whether a parameter with a default has a control: only when its value is known. */
     fun isShown(parameter: FirValueParameter, session: FirSession): Boolean =
-        type !in listOf("slot", "icon") &&
+        type != "sample" &&
             (type == "action" ||
                 written(parameter, session) != null ||
                 (type == "string?" && isNull(parameter.defaultValue)) ||
@@ -77,21 +78,23 @@ internal data class StoryControl(
             "int" -> value.toIntOrNull() != null
             "float",
             "double" -> value.toDoubleOrNull() != null
-            "enum" -> value in options
+            "enum",
+            "sealed" -> value in options
             else -> true
         }
 }
 
-private const val COMPOSABLE = "androidx.compose.runtime.internal.ComposableFunction"
-
 internal class StoryControls(private val session: FirSession) {
 
+    private val samples = StorySamples(session)
+
     fun control(type: ConeKotlinType, name: String): StoryControl? {
-        val id: String = type.classId?.asSingleFqName()?.asString().orEmpty()
+        val id: String = type.fqName
         // A callback may be absent, any other absent value has no control
-        val callback: Boolean = id.startsWith("kotlin.Function") && returnsUnit(type)
         return when {
-            callback -> StoryControl("action", "", arguments = type.typeArguments.size - 1)
+            id.startsWith("kotlin.Function") && samples.returnsUnit(type) ->
+                StoryControl("action", "", arguments = samples.arguments(type))
+            samples.isFunction(type) -> sample(type, name)
             // Empty in Storybook is null in the component
             type.isMarkedNullable ->
                 if (id == "kotlin.String") StoryControl("string?", "") else null
@@ -100,23 +103,35 @@ internal class StoryControls(private val session: FirSession) {
             id == "kotlin.Int" -> StoryControl("int", "0")
             id == "kotlin.Float" -> StoryControl("float", "0")
             id == "kotlin.Double" -> StoryControl("double", "0")
-            id == "$COMPOSABLE" + "0" && returnsUnit(type) -> StoryControl("slot", name)
-            id == "androidx.compose.ui.graphics.vector.ImageVector" -> StoryControl("icon", name)
-            else -> enum(type)
+            else -> choice(type) ?: sample(type, name)
         }
     }
 
-    private fun returnsUnit(type: ConeKotlinType): Boolean =
-        type.typeArguments.lastOrNull()?.type?.classId?.asSingleFqName()?.asString() ==
-            "kotlin.Unit"
+    private fun sample(type: ConeKotlinType, name: String): StoryControl? =
+        samples.of(type, name)?.let { StoryControl("sample", "", samples = listOf(it)) }
 
-    private fun enum(type: ConeKotlinType): StoryControl? {
-        val symbol = type.toRegularClassSymbol(session)?.takeIf { it.isEnumClass }
-        return symbol?.let {
-            val entries: List<String> =
-                it.fir.collectEnumEntries(session).map { entry -> entry.name.asString() }
-            val name: String = it.classId.asSingleFqName().asString()
-            StoryControl("enum", entries.first(), entries, name)
+    /** A dropdown, of the entries of an enum or of the cases of a sealed type. */
+    private fun choice(type: ConeKotlinType): StoryControl? {
+        val symbol = type.toRegularClassSymbol(session) ?: return null
+        val name: String = symbol.classId.asSingleFqName().asString()
+        val cases: Map<String, String> =
+            when {
+                symbol.isEnumClass ->
+                    symbol.fir.collectEnumEntries(session).associate {
+                        it.name.asString() to "$name.${it.name}"
+                    }
+                symbol.isSealed -> samples.sealed(symbol)
+                else -> emptyMap()
+            }
+        val kind: String = if (symbol.isEnumClass) "enum" else "sealed"
+        return cases.keys.firstOrNull()?.let { first ->
+            StoryControl(
+                kind,
+                first,
+                cases.keys.toList(),
+                enumClass = name,
+                samples = cases.values.toList(),
+            )
         }
     }
 }

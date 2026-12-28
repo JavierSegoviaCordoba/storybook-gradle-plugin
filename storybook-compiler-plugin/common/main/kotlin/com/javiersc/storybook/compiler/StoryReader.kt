@@ -80,7 +80,8 @@ internal class StoryReader(private val session: FirSession) {
                     """{"name":${name.json()},"type":${control.type.json()},""" +
                         """"value":${value.json()},"enum":${control.enumClass.json()},""" +
                         """"arguments":${control.arguments},""" +
-                        """"options":[${control.options.joinToString(",") { it.json() }}]}"""
+                        """"options":[${control.options.joinToString(",") { it.json() }}],""" +
+                        """"samples":[${control.samples.joinToString(",") { it.json() }}]}"""
                 )
         }
     }

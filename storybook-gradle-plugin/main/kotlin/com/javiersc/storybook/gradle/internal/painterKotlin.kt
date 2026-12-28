@@ -59,8 +59,15 @@ private fun StorybookParameter.argument(key: String = name): String {
         "float" -> "($read ?: $fallback).toFloatOrNull() ?: 0f"
         "double" -> "($read ?: $fallback).toDoubleOrNull() ?: 0.0"
         "enum" -> "$enumClass.valueOf($read ?: $fallback)"
-        "slot" -> "{ Slot(${name.kotlinText()}) }"
-        "icon" -> "sampleIcon"
+        "sealed" ->
+            options.indices.drop(1).joinToString(
+                prefix = "when ($read) { ",
+                separator = "",
+                postfix = "else -> ${samples.first()} }",
+            ) {
+                "${options[it].kotlinText()} -> ${samples[it]}; "
+            }
+        "sample" -> samples.single()
         else -> {
             val received: String =
                 if (arguments > 1) List(arguments) { "_" }.joinToString() + " -> " else ""

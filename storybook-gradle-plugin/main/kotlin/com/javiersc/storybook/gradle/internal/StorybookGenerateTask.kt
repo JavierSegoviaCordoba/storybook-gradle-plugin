@@ -28,6 +28,9 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
 
     @get:Input abstract val module: Property<String>
 
+    /** Where Kotlin puts what it links, that Vite packs. */
+    @get:Input abstract val linked: Property<String>
+
     @get:OutputDirectory abstract val generated: DirectoryProperty
 
     @get:OutputDirectory abstract val web: DirectoryProperty
@@ -45,6 +48,7 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
         val webFolder: File = web.get().asFile
         webFolder.resolve("stories").deleteRecursively()
         webFolder.write("package.json", PACKAGE_JSON)
+        webFolder.write("painter.vite.js", painterViteJs(linked.get()))
         webFolder.write(".storybook/main.js", MAIN_JS)
         webFolder.write(".storybook/preview.js", previewJs(docs.get(), theme))
         webFolder.write(".storybook/manager.js", MANAGER_JS)
@@ -97,6 +101,7 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
                 enumClass = parameter.text("enum"),
                 options = (parameter["options"] as List<*>).map { "$it" },
                 arguments = parameter.number("arguments"),
+                samples = (parameter["samples"] as List<*>).map { "$it" },
             )
         }
 

@@ -15,6 +15,8 @@ internal val PAINTER_HEADER: String =
     import androidx.compose.ui.Modifier
     import androidx.compose.ui.graphics.Color
     import androidx.compose.ui.graphics.SolidColor
+    import androidx.compose.ui.graphics.painter.ColorPainter
+    import androidx.compose.ui.graphics.painter.Painter
     import androidx.compose.ui.graphics.vector.ImageVector
     import androidx.compose.ui.graphics.vector.path
     import androidx.compose.ui.unit.dp
@@ -53,6 +55,8 @@ internal val PAINTER_HEADER: String =
                 }
             }
             .build()
+
+    private val samplePicture: Painter = ColorPainter(Color(0xFF94A3B8))
 
     fun main() {
         val id: String = decode(window.location.search.removePrefix("?id="))

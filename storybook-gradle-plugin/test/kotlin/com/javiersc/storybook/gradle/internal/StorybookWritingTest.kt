@@ -23,7 +23,7 @@ class StorybookWritingTest {
                         "com.example",
                         parameter("title", "string", value = "a \"quote\" \$"),
                         parameter("onPick", "action", arguments = 2),
-                        parameter("content", "slot"),
+                        parameter("content", "sample", samples = listOf("{ Slot(\"content\") }")),
                     )
                 ),
                 theme = null,
@@ -73,5 +73,6 @@ class StorybookWritingTest {
         enumClass: String = "",
         options: List<String> = emptyList(),
         arguments: Int = 0,
-    ) = StorybookParameter(name, type, value, enumClass, options, arguments)
+        samples: List<String> = emptyList(),
+    ) = StorybookParameter(name, type, value, enumClass, options, arguments, samples)
 }
