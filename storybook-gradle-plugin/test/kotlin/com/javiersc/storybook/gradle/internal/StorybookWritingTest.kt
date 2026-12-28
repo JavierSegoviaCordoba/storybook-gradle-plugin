@@ -1,0 +1,77 @@
+package com.javiersc.storybook.gradle.internal
+
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
+import kotlin.test.Test
+
+class StorybookWritingTest {
+
+    @Test
+    fun `the folders leave out the common prefix but keep the last part`() {
+        listOf(story("com.example.inputs"), story("com.example.cards"))
+            .commonPackagePrefix() shouldBe "com.example"
+        listOf(story("com.example.inputs")).commonPackagePrefix() shouldBe "com.example"
+    }
+
+    @Test
+    fun `each kind of parameter is passed to the component`() {
+        val painter: String =
+            painterKotlin(
+                listOf(
+                    story(
+                        "com.example",
+                        parameter("title", "string", value = "a \"quote\" \$"),
+                        parameter("onPick", "action", arguments = 2),
+                        parameter("content", "slot"),
+                    )
+                ),
+                theme = null,
+            )
+
+        painter shouldContain """title = values["title"] ?: "a \"quote\" \$","""
+        painter shouldContain """onPick = { _, _ -> tell("action:onPick") },"""
+        painter shouldContain """content = { Slot("content") },"""
+    }
+
+    @Test
+    fun `the parameters of the theme are chosen in the top bar`() {
+        val theme =
+            StorybookTheme(
+                function = "com.example.Theme",
+                content = "content",
+                parameters =
+                    listOf(
+                        parameter(
+                            "mode",
+                            "enum",
+                            value = "Light",
+                            enumClass = "com.example.Mode",
+                            options = listOf("Light", "Dark"),
+                        )
+                    ),
+            )
+
+        previewJs(docs = false, theme = theme) shouldContain "\"theme_mode\""
+        painterKotlin(emptyList(), theme) shouldContain
+            """mode = com.example.Mode.valueOf(values["theme_mode"] ?: "Light"),"""
+    }
+
+    @Test
+    fun `the pages of documentation can be left out`() {
+        previewJs(docs = true, theme = null) shouldContain "autodocs"
+        previewJs(docs = false, theme = null) shouldNotContain "autodocs"
+    }
+
+    private fun story(packageName: String, vararg parameters: StorybookParameter) =
+        StorybookStory(packageName, "Card", "", "", parameters.toList(), code = "")
+
+    private fun parameter(
+        name: String,
+        type: String,
+        value: String = "",
+        enumClass: String = "",
+        options: List<String> = emptyList(),
+        arguments: Int = 0,
+    ) = StorybookParameter(name, type, value, enumClass, options, arguments)
+}

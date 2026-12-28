@@ -6,6 +6,7 @@ import org.jetbrains.kotlin.name.Name
 
 internal object StoryIds {
     val component: ClassId = id("StoryComponent")
+    val theme: ClassId = id("StoryTheme")
     val value: ClassId = id("StoryValue")
 
     private fun id(name: String) = ClassId(FqName("com.javiersc.storybook"), Name.identifier(name))

@@ -66,7 +66,7 @@ internal val PAINTER_HEADER: String =
                     }
             }
         }
-        ComposeViewport(document.body!!) { Story(id, values) }
+        ComposeViewport(document.body!!) { Themed(values) { Story(id, values) } }
         tell("ready")
     }
     """

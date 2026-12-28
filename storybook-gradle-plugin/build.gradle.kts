@@ -9,6 +9,7 @@ hubdle {
         jvm {
             features {
                 jvmVersion(JavaVersion.VERSION_17)
+                kotest()
             }
 
             main {

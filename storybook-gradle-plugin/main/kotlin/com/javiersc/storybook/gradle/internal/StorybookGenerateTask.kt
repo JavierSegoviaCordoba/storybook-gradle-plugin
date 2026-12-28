@@ -38,14 +38,15 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
         check(stories.isNotEmpty()) {
             "There is nothing to show: put @StoryComponent on a composable of this project."
         }
+        val theme: StorybookTheme? = theme()
         val generatedFolder: File = generated.get().asFile.apply { deleteRecursively() }
-        generatedFolder.write("kotlin/StorybookPainter.kt", painterKotlin(stories))
+        generatedFolder.write("kotlin/StorybookPainter.kt", painterKotlin(stories, theme))
         generatedFolder.write("resources/index.html", painterHtml(module.get()))
         val webFolder: File = web.get().asFile
         webFolder.resolve("stories").deleteRecursively()
         webFolder.write("package.json", PACKAGE_JSON)
         webFolder.write(".storybook/main.js", MAIN_JS)
-        webFolder.write(".storybook/preview.js", previewJs(docs.get()))
+        webFolder.write(".storybook/preview.js", previewJs(docs.get(), theme))
         webFolder.write(".storybook/manager.js", MANAGER_JS)
         webFolder.write("story.js", STORY_JS)
         val prefix: String = packagePrefix.orNull ?: stories.commonPackagePrefix()
@@ -67,17 +68,7 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
                     function = story.text("function"),
                     group = story.text("group"),
                     name = story.text("name"),
-                    parameters =
-                        story.maps("parameters").map { parameter ->
-                            StorybookParameter(
-                                name = parameter.text("name"),
-                                type = parameter.text("type"),
-                                value = parameter.text("value"),
-                                enumClass = parameter.text("enum"),
-                                options = (parameter["options"] as List<*>).map { "$it" },
-                                arguments = parameter.number("arguments"),
-                            )
-                        },
+                    parameters = story.parameters(),
                     code = source.substring(story.number("start"), story.number("end")),
                 )
             }
@@ -95,6 +86,35 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
         val errors: List<String> = entries.flatMap { it["errors"] as List<*> }.map { "$it" }
         check(errors.isEmpty()) { errors.joinToString("\n") }
         return entries
+    }
+
+    private fun Map<*, *>.parameters(): List<StorybookParameter> =
+        maps("parameters").map { parameter ->
+            StorybookParameter(
+                name = parameter.text("name"),
+                type = parameter.text("type"),
+                value = parameter.text("value"),
+                enumClass = parameter.text("enum"),
+                options = (parameter["options"] as List<*>).map { "$it" },
+                arguments = parameter.number("arguments"),
+            )
+        }
+
+    private fun theme(): StorybookTheme? {
+        val themes: List<StorybookTheme> =
+            entries()
+                .flatMap { it.maps("themes") }
+                .map { theme ->
+                    StorybookTheme(
+                        function = "${theme.text("package")}.${theme.text("function")}",
+                        content = theme.text("content"),
+                        parameters = theme.parameters(),
+                    )
+                }
+        check(themes.size <= 1) {
+            "There can be only one @StoryTheme: ${themes.joinToString { it.function }}."
+        }
+        return themes.singleOrNull()
     }
 
     private fun Map<*, *>.text(key: String): String = get(key) as String

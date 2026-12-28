@@ -27,7 +27,9 @@ Node and Storybook are downloaded by Gradle: nothing has to be installed. It nee
 newer.
 
 It is being built and isn't published yet: [`example`](example) uses it from the sources. It shows
-parameters that are `String`, `Boolean`, `Int`, `Float`, `Double`, enums and `() -> Unit`. It isn't
+parameters that are `String`, `Boolean`, `Int`, `Float`, `Double`, enums, callbacks, `@Composable`
+slots and `ImageVector`; any other one needs a default value, that it keeps. `@StoryTheme` on a
+composable with a `content` puts it around every story, and its other parameters in the top bar. It isn't
 an official project of Storybook.
 
 ## License

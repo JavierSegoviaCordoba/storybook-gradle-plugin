@@ -13,25 +13,43 @@ internal fun painterHtml(module: String): String =
 """
 
 /** The wasm app that draws one story with the values that Storybook sends to it. */
-internal fun painterKotlin(stories: List<StorybookStory>): String = buildString {
-    appendLine(PAINTER_HEADER)
-    appendLine("@Composable")
-    appendLine("private fun Story(id: String, values: Map<String, String>) {")
-    appendLine("    when (id) {")
-    for (story in stories) {
-        appendLine("        \"${story.id}\" ->")
-        appendLine("            ${story.packageName}.${story.function}(")
-        for (parameter in story.parameters) {
-            appendLine("                ${parameter.name} = ${parameter.argument()},")
+internal fun painterKotlin(stories: List<StorybookStory>, theme: StorybookTheme?): String =
+    buildString {
+        appendLine(PAINTER_HEADER)
+        appendLine("@Composable")
+        appendLine(
+            "private fun Themed(values: Map<String, String>, content: @Composable () -> Unit) {"
+        )
+        if (theme == null) {
+            appendLine("    content()")
+        } else {
+            appendLine("    ${theme.function}(")
+            for (parameter in theme.parameters) {
+                appendLine(
+                    "        ${parameter.name} = ${parameter.argument("theme_${parameter.name}")},"
+                )
+            }
+            appendLine("        ${theme.content} = { content() },")
+            appendLine("    )")
         }
-        appendLine("            )")
+        appendLine("}")
+        appendLine("@Composable")
+        appendLine("private fun Story(id: String, values: Map<String, String>) {")
+        appendLine("    when (id) {")
+        for (story in stories) {
+            appendLine("        \"${story.id}\" ->")
+            appendLine("            ${story.packageName}.${story.function}(")
+            for (parameter in story.parameters) {
+                appendLine("                ${parameter.name} = ${parameter.argument()},")
+            }
+            appendLine("            )")
+        }
+        appendLine("    }")
+        appendLine("}")
     }
-    appendLine("    }")
-    appendLine("}")
-}
 
-private fun StorybookParameter.argument(): String {
-    val read = "values[\"$name\"]"
+private fun StorybookParameter.argument(key: String = name): String {
+    val read = "values[\"$key\"]"
     val fallback: String = value.kotlinText()
     return when (type) {
         "string" -> "$read ?: $fallback"

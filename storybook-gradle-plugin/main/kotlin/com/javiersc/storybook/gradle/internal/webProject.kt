@@ -1,5 +1,7 @@
 package com.javiersc.storybook.gradle.internal
 
+import groovy.json.JsonOutput
+
 internal val PACKAGE_JSON: String =
     """
     {
@@ -28,8 +30,25 @@ internal val MAIN_JS: String =
     """
         .trimIndent()
 
-internal fun previewJs(docs: Boolean): String =
-    if (docs) "export default { tags: ['autodocs'] };" else "export default {};"
+internal fun previewJs(docs: Boolean, theme: StorybookTheme?): String {
+    val parameters: List<StorybookParameter> = theme?.parameters.orEmpty()
+    val globals: Map<String, Any> = parameters.associate { parameter ->
+        val items: List<String> =
+            if (parameter.type == "boolean") listOf("false", "true") else parameter.options
+        "theme_${parameter.name}" to
+            mapOf(
+                "toolbar" to
+                    mapOf("title" to parameter.name, "items" to items, "dynamicTitle" to true)
+            )
+    }
+    val initial: Map<String, String> = parameters.associate { "theme_${it.name}" to it.value }
+    val preview: Map<String, Any> = buildMap {
+        if (docs) put("tags", listOf("autodocs"))
+        put("globalTypes", globals)
+        put("initialGlobals", initial)
+    }
+    return "export default ${JsonOutput.toJson(preview)};"
+}
 
 internal val STORY_JS: String =
     """
@@ -50,7 +69,8 @@ internal val STORY_JS: String =
       const element = document.createElement('iframe');
       element.src = `painter/index.html?id=${'$'}{encodeURIComponent(id)}`;
       element.style.cssText = 'width: 100%; height: 240px; border: 0';
-      const frame = { element, values: {} };
+      // One object: what answers to the frame has to see the values that are set later
+      const frame = { id, element, values: {} };
       window.addEventListener('message', (event) => {
         if (event.source !== element.contentWindow) return;
         if (event.data === 'ready') send(frame);
@@ -62,10 +82,11 @@ internal val STORY_JS: String =
     export const paint = (id) => (args, context) => {
       let frame = frames.get(context.canvasElement);
       if (!frame || frame.id !== id) {
-        frame = { ...create(id), id };
+        frame = create(id);
         frames.set(context.canvasElement, frame);
       }
-      frame.values = args;
+      // What is chosen in the top bar goes to the theme
+      frame.values = { ...args, ...context.globals };
       send(frame);
       return frame.element;
     };

@@ -12,6 +12,13 @@ internal data class StorybookStory(
     val id: String = "$packageName.$function"
 }
 
+/** The composable around every story, with the parameter that receives it. */
+internal data class StorybookTheme(
+    val function: String,
+    val content: String,
+    val parameters: List<StorybookParameter>,
+)
+
 internal data class StorybookParameter(
     val name: String,
     val type: String,

@@ -35,6 +35,24 @@ internal class StoryReader(private val session: FirSession) {
         }
     }
 
+    /** The theme: its last parameter is the content, the others are chosen in the top bar. */
+    fun readTheme(packageName: String, function: FirNamedFunction, report: Report): String? {
+        val name: String = function.name.asString()
+        val parameters: List<Parameter> =
+            function.valueParameters.dropLast(1).map { parameter(name, it, report) }
+        val written: List<String> = parameters.filterIsInstance<Parameter.Written>().map { it.json }
+        val content: String? = function.valueParameters.lastOrNull()?.name?.asString()
+        if (content == null) {
+            report("The theme '$name' needs a last parameter for the content.")
+        }
+        return if (content == null || Parameter.Wrong in parameters) {
+            null
+        } else {
+            """{"package":${packageName.json()},"function":${name.json()},""" +
+                """"content":${content.json()},"parameters":[${written.joinToString(",")}]}"""
+        }
+    }
+
     private fun parameter(
         function: String,
         parameter: FirValueParameter,
