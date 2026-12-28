@@ -7,6 +7,7 @@ internal val MANAGER_JS: String =
     import { AddonPanel, SyntaxHighlighter } from 'storybook/internal/components';
     import { addons, types, useParameter } from 'storybook/manager-api';
 
+    import { Popover } from './popover.js';
     import { Slots } from './slots.js';
 
     const Generated = () =>
@@ -17,6 +18,13 @@ internal val MANAGER_JS: String =
       );
 
     addons.register('kotlin/generated', () => {
+      // A tool is always there, whatever panel is shown
+      addons.add('kotlin/slots/popover', {
+        type: types.TOOL,
+        title: 'Slot menu',
+        match: ({ viewMode }) => viewMode === 'story',
+        render: () => React.createElement(Popover),
+      });
       addons.add('kotlin/slots/panel', {
         type: types.PANEL,
         title: 'Slots',

@@ -4,14 +4,45 @@ import groovy.json.JsonOutput
 
 /** Every component that can stand in a slot, by the folder it has in the sidebar. */
 internal fun componentsJs(stories: List<StorybookStory>, prefix: String): String {
-    val components: List<Map<String, String>> =
-        stories
-            .map {
-                mapOf("key" to it.urlKey, "id" to it.id, "name" to it.shownName) +
-                    ("group" to it.folder(prefix))
-            }
-            .sortedWith(compareBy({ it["group"] }, { it["name"] }))
+    val components: List<Map<String, Any>> =
+        stories.sortedWith(compareBy({ it.folder(prefix) }, { it.shownName })).map { story ->
+            mapOf(
+                "key" to story.urlKey,
+                "id" to story.id,
+                "name" to story.shownName,
+                "group" to story.folder(prefix),
+                "controls" to story.parameters.mapNotNull(::control),
+            )
+        }
     return "export const COMPONENTS = ${JsonOutput.toJson(components)};\n"
+}
+
+/** How [parameter] is set inside a slot, or null when there is nothing to choose. */
+private fun control(parameter: StorybookParameter): Map<String, Any>? {
+    val options: List<List<String>> =
+        when {
+            parameter.type == "enum" || parameter.type == "sealed" ->
+                parameter.options.map { listOf(it, it) }
+            parameter.type == "sample" && parameter.nullable && !parameter.isSlot ->
+                listOf(listOf("", "(sample)"), listOf("-", "(none)"))
+            else -> emptyList()
+        }
+    val type: String =
+        when {
+            parameter.isSlot -> "slot"
+            parameter.type == "string?" -> "string"
+            else -> parameter.type
+        }
+    val shown: Boolean = type != "action" && (type != "sample" || options.isNotEmpty())
+    val control: Map<String, Any> =
+        mapOf(
+            "name" to parameter.name,
+            "type" to type,
+            "value" to parameter.value,
+            "nullable" to parameter.nullable,
+        )
+    if (!shown) return null
+    return if (options.isEmpty()) control else control + ("options" to options)
 }
 
 /**
@@ -23,6 +54,8 @@ internal val SLOTS_JS: String =
     import React, { useState } from 'react';
     import { useArgs, useParameter } from 'storybook/manager-api';
     import { COMPONENTS } from './components.js';
+    import { Parameters } from './parameters.js';
+    import { Picker, Preview, choose } from './picker.js';
 
     const h = React.createElement;
     const line = '1px solid rgba(128, 128, 128, 0.25)';
@@ -31,26 +64,10 @@ internal val SLOTS_JS: String =
       const slots = useParameter('slots', []);
       const [args, updateArgs] = useArgs();
       const [slot, setSlot] = useState();
-      const [search, setSearch] = useState('');
       const [over, setOver] = useState();
       if (slots.length === 0) return h('p', { style: { padding: 16 } }, 'This component has no slots.');
 
       const current = slots.find((it) => it.name === slot) ?? slots[0];
-      const found = COMPONENTS.filter((it) =>
-        `${'$'}{it.group} ${'$'}{it.name}`.toLowerCase().includes(search.toLowerCase()));
-      const groups = [...new Set(found.map((it) => it.group))];
-      const row = (key, label, component) => h('button', {
-        key,
-        type: 'button',
-        onClick: () => updateArgs({ [current.name]: key }),
-        onMouseEnter: () => setOver(component),
-        style: {
-          display: 'block', width: '100%', textAlign: 'left', padding: '4px 24px', border: 0,
-          cursor: 'pointer', color: 'inherit',
-          background: (args[current.name] ?? '') === key ? 'rgba(2, 156, 253, 0.2)' : 'transparent',
-        },
-      }, label);
-
       return h('div', { style: { display: 'flex', height: '100%' } },
         h('div', { style: { width: 120, borderRight: line } }, slots.map((it) =>
           h('button', {
@@ -64,24 +81,17 @@ internal val SLOTS_JS: String =
             },
           }, it.name))),
         h('div', { style: { width: 260, overflow: 'auto', borderRight: line } },
-          h('input', {
-            placeholder: 'Search',
-            value: search,
-            onChange: (event) => setSearch(event.target.value),
-            style: { width: 'calc(100% - 24px)', margin: 12, padding: 6 },
-          }),
-          row('', '(sample)'),
-          current.nullable && row('-', '(none)'),
-          groups.map((group) => h('div', { key: group },
-            h('div', { style: { padding: '8px 12px', fontWeight: 700 } }, group || 'Components'),
-            found.filter((it) => it.group === group).map((it) => row(it.key, it.name, it))))),
-        h('div', { style: { flex: 1, padding: 12 } },
-          over && h('iframe', {
-            key: over.id,
-            title: over.name,
-            src: `painter/index.html?id=${'$'}{encodeURIComponent(over.id)}`,
-            style: { width: '100%', height: '100%', border: line },
-          })));
+          h(Picker, {
+            chosen: args[current.name] ?? '',
+            nullable: current.nullable,
+            onChoose: (key) => choose(args, updateArgs, current.name, key),
+            onOver: setOver,
+          })),
+        h('div', { style: { width: 420, overflow: 'auto', borderRight: line, padding: 8 } },
+          h(Parameters, {
+            component: args[current.name], path: current.name, args, updateArgs,
+          })),
+        h('div', { style: { flex: 1, padding: 12 } }, h(Preview, { component: over })));
     };
     """
         .trimIndent()

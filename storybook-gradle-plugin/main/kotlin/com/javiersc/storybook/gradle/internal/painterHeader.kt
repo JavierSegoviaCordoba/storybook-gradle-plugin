@@ -5,6 +5,7 @@ internal val PAINTER_HEADER: String =
     @file:OptIn(ExperimentalComposeUiApi::class, ExperimentalWasmJsInterop::class)
 
     import androidx.compose.foundation.background
+    import androidx.compose.foundation.clickable
     import androidx.compose.foundation.layout.Box
     import androidx.compose.foundation.layout.defaultMinSize
     import androidx.compose.foundation.layout.fillMaxSize
@@ -14,10 +15,12 @@ internal val PAINTER_HEADER: String =
     import androidx.compose.runtime.compositionLocalOf
     import androidx.compose.runtime.getValue
     import androidx.compose.runtime.mutableStateOf
+    import androidx.compose.runtime.remember
     import androidx.compose.runtime.setValue
     import androidx.compose.ui.ExperimentalComposeUiApi
     import androidx.compose.ui.Modifier
     import androidx.compose.ui.draw.drawBehind
+    import androidx.compose.ui.geometry.Rect
     import androidx.compose.ui.geometry.CornerRadius
     import androidx.compose.ui.geometry.Offset
     import androidx.compose.ui.geometry.Size
@@ -35,6 +38,11 @@ internal val PAINTER_HEADER: String =
     import androidx.compose.ui.graphics.vector.ImageVector
     import androidx.compose.ui.graphics.vector.PathParser
     import androidx.compose.ui.graphics.vector.path
+    import androidx.compose.ui.platform.LocalDensity
+    import androidx.compose.ui.layout.onGloballyPositioned
+    import androidx.compose.ui.layout.boundsInRoot
+    import androidx.compose.ui.input.pointer.pointerHoverIcon
+    import androidx.compose.ui.input.pointer.PointerIcon
     import androidx.compose.ui.unit.dp
     import androidx.compose.ui.window.ComposeViewport
     import kotlin.js.ExperimentalWasmJsInterop
@@ -74,18 +82,32 @@ internal val PAINTER_HEADER: String =
         tell("action:" + name + values.joinToString("") { "&" + encode(it.toString()) })
     }
 
+    /** [name] with the path of the slot that its component is in. */
+    private fun Map<String, String>.told(name: String): String =
+        get("storybook.path").orEmpty() + name
+
     /** Stands for the content that the component receives. */
     @Composable
     private fun Slot(name: String) {
         when (val chosen: String = LocalValues.current[name].orEmpty()) {
-            "" -> Placeholder()
+            "" -> Placeholder(LocalValues.current.told(name))
             "-" -> Unit
             // With its own defaults, not with what was chosen for the component around it
             else ->
-                CompositionLocalProvider(LocalValues provides emptyMap()) {
-                    Story(chosen.replace('-', '.'), emptyMap())
+                LocalValues.current.inside(name).let { values ->
+                    CompositionLocalProvider(LocalValues provides values) {
+                        Story(chosen.replace('-', '.'), values)
+                    }
                 }
         }
+    }
+
+    /** The values of what is in the slot [name], whose path its callbacks are told with. */
+    private fun Map<String, String>.inside(name: String): Map<String, String> {
+        val prefix = "" + name + "-"
+        val own: Map<String, String> =
+            filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }
+        return own + ("storybook.path" to told(prefix))
     }
 
     private val LocalValues = compositionLocalOf<Map<String, String>> { emptyMap() }
@@ -114,11 +136,18 @@ internal val PAINTER_HEADER: String =
     }
 
     @Composable
-    private fun Placeholder() {
+    private fun Placeholder(path: String) {
         // A mid grey is read on a light theme and on a dark one
         val grey = Color(0xFF8A8A8A)
+        var bounds: Rect by remember { mutableStateOf(Rect.Zero) }
+        val density: Float = LocalDensity.current.density
         Box(
-            Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 40.dp).drawBehind {
+            Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
+                .onGloballyPositioned { bounds = it.boundsInRoot() }
+                .pointerHoverIcon(PointerIcon.Hand)
+                // Its corner in the pixels of the page, where the menu opens
+                .clickable { tell("slot:${'$'}path&${'$'}{bounds.right / density}&${'$'}{bounds.bottom / density}") }
+                .drawBehind {
                 val width: Float = 1.5.dp.toPx()
                 val dashes = floatArrayOf(5.dp.toPx(), 4.dp.toPx())
                 drawRoundRect(

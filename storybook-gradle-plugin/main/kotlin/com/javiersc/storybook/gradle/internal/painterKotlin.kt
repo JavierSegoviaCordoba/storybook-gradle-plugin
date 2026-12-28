@@ -74,7 +74,8 @@ private fun StorybookParameter.argument(key: String = name): String {
         else -> {
             val received: List<String> = List(arguments) { "a$it" }
             val declared: String = if (received.isEmpty()) "" else received.joinToString() + " -> "
-            val passed: String = (listOf("\"$name\"") + received).joinToString()
+            val told = "values.told(${name.kotlinText()})"
+            val passed: String = (listOf(told) + received).joinToString()
             "{ ${declared}act($passed) }"
         }
     }

@@ -87,7 +87,7 @@ internal fun previewJs(docs: Boolean, theme: StorybookTheme?): String {
 internal val STORY_JS: String =
     """
     import { action } from 'storybook/actions';
-    import { useArgs } from 'storybook/preview-api';
+    import { addons, useArgs } from 'storybook/preview-api';
 
     const frames = new WeakMap();
 
@@ -103,12 +103,14 @@ internal val STORY_JS: String =
     // As in Compose, `onCheckedChange` is what changes `checked`: its control follows it
     const called = (frame, name, values) => {
       action(name)(...values);
-      const changed = name.match(/^on(.+)Change$/)?.[1];
+      // `edit-onCheckedChange` is of the component in the slot `edit`: it changes `edit-checked`
+      const [, path = '', changed] = name.match(/^(.*-)?on([^-]+)Change$/) ?? [];
       if (!changed || values.length !== 1) return;
-      const argument = changed[0].toLowerCase() + changed.slice(1);
-      if (!(argument in frame.args)) return;
-      const current = frame.args[argument];
+      const argument = path + changed[0].toLowerCase() + changed.slice(1);
+      if (!path && !(argument in frame.args)) return;
       const [value] = values;
+      const current = frame.args[argument]
+        ?? (value === 'true' || value === 'false' ? value === 'true' : value);
       const next =
         typeof current === 'boolean' ? value === 'true'
         : typeof current === 'number' ? Number(value)
@@ -144,6 +146,13 @@ internal val STORY_JS: String =
       window.addEventListener('message', (event) => {
         if (event.source !== element.contentWindow) return;
         if (event.data === 'ready') send(frame);
+        else if (String(event.data).startsWith('slot:')) {
+          const [path, x, y] = event.data.slice(5).split('&');
+          const bounds = element.getBoundingClientRect();
+          addons.getChannel().emit('kotlin/slot', {
+            path, x: bounds.left + Number(x), y: bounds.top + Number(y),
+          });
+        }
         else if (String(event.data).startsWith('action:')) {
           const [name, ...values] = event.data.slice(7).split('&');
           called(frame, name, values.map(decodeURIComponent));
