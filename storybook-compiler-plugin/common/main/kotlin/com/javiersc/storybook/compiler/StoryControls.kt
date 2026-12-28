@@ -26,14 +26,23 @@ internal data class StoryControl(
     val arguments: Int = 0,
     /** The Kotlin of each option of a sealed type, or of what has no control. */
     val samples: List<String> = emptyList(),
+    /** Whether it is shown with something in it although its default of Kotlin is `null`. */
+    val fillsNull: Boolean = false,
+    /** Whether it receives content, so any component can be chosen for it. */
+    val slot: Boolean = false,
+    /** Whether `null` can be chosen. */
+    val nullable: Boolean = false,
 ) {
     /** Whether a parameter with a default has a control: only when its value is known. */
     fun isShown(parameter: FirValueParameter, session: FirSession): Boolean =
-        type != "sample" &&
-            (type == "action" ||
-                written(parameter, session) != null ||
-                (type == "string?" && isNull(parameter.defaultValue)) ||
-                kotlinDefault(parameter) != null)
+        when {
+            fillsNull && isNull(parameter.defaultValue) -> true
+            type == "sample" -> false
+            else ->
+                type == "action" ||
+                    written(parameter, session) != null ||
+                    kotlinDefault(parameter) != null
+        }
 
     /** The value of `@StoryValue`, or else the default of Kotlin, or else [fallback]. */
     fun valueOf(parameter: FirValueParameter, session: FirSession, report: Report): String? {
@@ -94,10 +103,8 @@ internal class StoryControls(private val session: FirSession) {
         return when {
             id.startsWith("kotlin.Function") && samples.returnsUnit(type) ->
                 StoryControl("action", "", arguments = samples.arguments(type))
-            samples.isFunction(type) -> sample(type, name)
-            // Empty in Storybook is null in the component
-            type.isMarkedNullable ->
-                if (id == "kotlin.String") StoryControl("string?", "") else null
+            samples.isFunction(type) -> sample(type, name, fillsNull = true)
+            type.isMarkedNullable -> nullable(type, id, name)
             id == "kotlin.String" -> StoryControl("string", name)
             id == "kotlin.Boolean" -> StoryControl("boolean", "false")
             id == "kotlin.Int" -> StoryControl("int", "0")
@@ -107,8 +114,37 @@ internal class StoryControls(private val session: FirSession) {
         }
     }
 
-    private fun sample(type: ConeKotlinType, name: String): StoryControl? =
-        samples.of(type, name)?.let { StoryControl("sample", "", samples = listOf(it)) }
+    /** Texts, pictures and lists of options are filled; the rest has no control when absent. */
+    private fun nullable(type: ConeKotlinType, id: String, name: String): StoryControl? =
+        when (id) {
+            // Empty in Storybook is null in the component
+            "kotlin.String" -> StoryControl("string?", name, fillsNull = true, nullable = true)
+            in PICTURES -> sample(type, name, fillsNull = true)
+            else -> choice(type)?.copy(fillsNull = true)
+        }
+
+    /** A composable lambda that draws something. */
+    private fun isSlot(type: ConeKotlinType): Boolean =
+        samples.isFunction(type) && samples.returnsUnit(type) && type.fqName.startsWith(COMPOSABLE)
+
+    private fun sample(
+        type: ConeKotlinType,
+        name: String,
+        fillsNull: Boolean = false,
+    ): StoryControl? {
+        val sample: String? =
+            if (type.fqName in PICTURES) samples.picture(type) else samples.of(type, name)
+        return sample?.let {
+            StoryControl(
+                "sample",
+                "",
+                samples = listOf(it),
+                fillsNull = fillsNull,
+                slot = isSlot(type),
+                nullable = type.isMarkedNullable,
+            )
+        }
+    }
 
     /** A dropdown, of the entries of an enum or of the cases of a sealed type. */
     private fun choice(type: ConeKotlinType): StoryControl? {
@@ -135,3 +171,9 @@ internal class StoryControls(private val session: FirSession) {
         }
     }
 }
+
+private val PICTURES: Set<String> =
+    setOf(
+        "androidx.compose.ui.graphics.vector.ImageVector",
+        "androidx.compose.ui.graphics.painter.Painter",
+    )

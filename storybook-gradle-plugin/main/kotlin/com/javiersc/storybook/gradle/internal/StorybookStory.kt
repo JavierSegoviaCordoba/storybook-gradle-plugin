@@ -10,6 +10,9 @@ internal data class StorybookStory(
     val code: String,
 ) {
     val id: String = "$packageName.$function"
+
+    /** Its id as Storybook accepts it in a URL: without dots. A package has no `-`. */
+    val urlKey: String = id.replace('.', '-')
 }
 
 /** The composable around every story, with the parameter that receives it. */
@@ -27,4 +30,10 @@ internal data class StorybookParameter(
     val options: List<String>,
     val arguments: Int,
     val samples: List<String>,
-)
+    val nullable: Boolean = false,
+    /** Whether it receives content, so any component can be chosen for it. */
+    val isSlot: Boolean = false,
+) {
+    /** Whether it has a list to choose what stands for it, or nothing. */
+    val isChosen: Boolean = isSlot || (type == "sample" && nullable)
+}

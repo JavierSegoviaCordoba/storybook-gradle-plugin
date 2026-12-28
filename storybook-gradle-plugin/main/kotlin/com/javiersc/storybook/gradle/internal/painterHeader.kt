@@ -6,24 +6,35 @@ internal val PAINTER_HEADER: String =
 
     import androidx.compose.foundation.background
     import androidx.compose.foundation.layout.Box
+    import androidx.compose.foundation.layout.defaultMinSize
     import androidx.compose.foundation.layout.fillMaxSize
     import androidx.compose.foundation.layout.padding
-    import androidx.compose.foundation.text.BasicText
     import androidx.compose.runtime.Composable
+    import androidx.compose.runtime.CompositionLocalProvider
+    import androidx.compose.runtime.compositionLocalOf
     import androidx.compose.runtime.getValue
     import androidx.compose.runtime.mutableStateOf
     import androidx.compose.runtime.setValue
     import androidx.compose.ui.ExperimentalComposeUiApi
     import androidx.compose.ui.Modifier
     import androidx.compose.ui.draw.drawBehind
+    import androidx.compose.ui.geometry.CornerRadius
     import androidx.compose.ui.geometry.Offset
+    import androidx.compose.ui.geometry.Size
     import androidx.compose.ui.graphics.Color
+    import androidx.compose.ui.graphics.Path
+    import androidx.compose.ui.graphics.PathEffect
     import androidx.compose.ui.graphics.SolidColor
+    import androidx.compose.ui.graphics.StrokeCap
+    import androidx.compose.ui.graphics.StrokeJoin
     import androidx.compose.ui.graphics.painter.ColorPainter
+    import androidx.compose.ui.graphics.drawscope.DrawScope
+    import androidx.compose.ui.graphics.drawscope.Stroke
+    import androidx.compose.ui.graphics.drawscope.withTransform
     import androidx.compose.ui.graphics.painter.Painter
     import androidx.compose.ui.graphics.vector.ImageVector
+    import androidx.compose.ui.graphics.vector.PathParser
     import androidx.compose.ui.graphics.vector.path
-    import androidx.compose.ui.text.TextStyle
     import androidx.compose.ui.unit.dp
     import androidx.compose.ui.window.ComposeViewport
     import kotlin.js.ExperimentalWasmJsInterop
@@ -66,11 +77,57 @@ internal val PAINTER_HEADER: String =
     /** Stands for the content that the component receives. */
     @Composable
     private fun Slot(name: String) {
+        when (val chosen: String = LocalValues.current[name].orEmpty()) {
+            "" -> Placeholder()
+            "-" -> Unit
+            // With its own defaults, not with what was chosen for the component around it
+            else ->
+                CompositionLocalProvider(LocalValues provides emptyMap()) {
+                    Story(chosen.replace('-', '.'), emptyMap())
+                }
+        }
+    }
+
+    private val LocalValues = compositionLocalOf<Map<String, String>> { emptyMap() }
+
+    /**
+     * The icon `image` of Lucide (https://lucide.dev, ISC license) in the middle, when there is room.
+     * Its drawing is of 24 by 24.
+     */
+    private fun DrawScope.pictureIcon(color: Color) {
+        val side: Float = 24.dp.toPx()
+        if (size.height < side) return
+        val stroke = Stroke(width = 2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        withTransform({
+            translate(center.x - side / 2, center.y - side / 2)
+            scale(side / 24f, side / 24f, pivot = Offset.Zero)
+        }) {
+            drawRoundRect(color, Offset(3f, 3f), Size(18f, 18f), CornerRadius(2f), style = stroke)
+            drawCircle(color, radius = 2f, center = Offset(9f, 9f), style = stroke)
+            drawPath(mountain, color, style = stroke)
+        }
+    }
+
+    // Lazy: a `Path` can't be created before the drawing engine is loaded
+    private val mountain: Path by lazy {
+        PathParser().parsePathString("m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21").toPath()
+    }
+
+    @Composable
+    private fun Placeholder() {
         // A mid grey is read on a light theme and on a dark one
-        BasicText(
-            name,
-            Modifier.background(Color(0x22808080)).padding(12.dp),
-            TextStyle(color = Color(0xFF8A8A8A)),
+        val grey = Color(0xFF8A8A8A)
+        Box(
+            Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 40.dp).drawBehind {
+                val width: Float = 1.5.dp.toPx()
+                val dashes = floatArrayOf(5.dp.toPx(), 4.dp.toPx())
+                drawRoundRect(
+                    grey,
+                    cornerRadius = CornerRadius(8.dp.toPx()),
+                    style = Stroke(width, pathEffect = PathEffect.dashPathEffect(dashes)),
+                )
+                pictureIcon(grey)
+            }
         )
     }
 
@@ -109,7 +166,11 @@ internal val PAINTER_HEADER: String =
         ComposeViewport(document.body!!) {
             // The canvas fills the area, so this is the room of the `padded` layout of Storybook,
             // and what comes out of a component, as its shadow, is still drawn
-            Themed(values) { Box(Modifier.backdrop(values).padding(16.dp)) { Story(id, values) } }
+            Themed(values) {
+                Box(Modifier.backdrop(values).padding(16.dp)) {
+                    CompositionLocalProvider(LocalValues provides values) { Story(id, values) }
+                }
+            }
         }
         tell("ready")
     }

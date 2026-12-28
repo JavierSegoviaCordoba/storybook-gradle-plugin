@@ -18,7 +18,7 @@ import org.jetbrains.kotlin.fir.types.isExtensionFunctionType
 import org.jetbrains.kotlin.fir.types.isMarkedNullable
 import org.jetbrains.kotlin.fir.types.type
 
-private const val COMPOSABLE = "androidx.compose.runtime.internal.ComposableFunction"
+internal const val COMPOSABLE = "androidx.compose.runtime.internal.ComposableFunction"
 
 internal val ConeKotlinType.fqName: String
     get() = classId?.asSingleFqName()?.asString().orEmpty()
@@ -51,6 +51,9 @@ internal class StorySamples(private val session: FirSession) {
             type.isMarkedNullable -> "null"
             else -> plain(type, name)
         }
+
+    /** The sample of a picture, also when it may be absent. */
+    fun picture(type: ConeKotlinType): String? = plain(type, "")
 
     private fun plain(type: ConeKotlinType, name: String): String? =
         when (type.fqName) {

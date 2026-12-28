@@ -74,8 +74,12 @@ internal fun previewJs(docs: Boolean, theme: StorybookTheme?): String {
         if (docs) put("tags", listOf("autodocs"))
         put("globalTypes", globals)
         put("initialGlobals", initial)
-        // The canvas fills the area, and leaves the room itself
-        put("parameters", mapOf("layout" to "fullscreen"))
+        // The canvas fills the area, and leaves the room itself.
+        // What is saved from the controls would go to files that the next build writes again
+        put(
+            "parameters",
+            mapOf("layout" to "fullscreen", "controls" to mapOf("disableSaveFromUI" to true)),
+        )
     }
     return "export default ${JsonOutput.toJson(preview)};"
 }
@@ -171,7 +175,10 @@ internal val STORY_JS: String =
       }
       if (parameter.type === 'enum' || parameter.type === 'sealed') return `${'$'}{parameter.enum}.${'$'}{value}`;
       if (parameter.type === 'action') return '{}';
-      if (parameter.type === 'sample') return '…';
+      if (parameter.type === 'sample') {
+        if (value === '-') return 'null';
+        return value ? `{ ${'$'}{value.split('-').pop()}() }` : '…';
+      }
       if (parameter.type === 'float') return `${'$'}{value}f`;
       return String(value);
     };

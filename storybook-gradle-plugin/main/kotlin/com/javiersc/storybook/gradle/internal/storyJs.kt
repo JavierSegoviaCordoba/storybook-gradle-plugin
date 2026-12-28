@@ -14,18 +14,19 @@ internal fun List<StorybookStory>.commonPackagePrefix(): String {
     return packages.first().take(length).joinToString(".")
 }
 
-internal fun storyJs(story: StorybookStory, prefix: String): String {
-    val folder: String =
-        story.group.ifEmpty {
-            story.packageName.removePrefix(prefix).trim('.').replace('.', '/')
-        }
-    val name: String = story.name.ifEmpty { story.function }
+internal fun storyJs(
+    story: StorybookStory,
+    prefix: String,
+    stories: List<StorybookStory>,
+): String {
+    val folder: String = story.folder(prefix)
+    val name: String = story.shownName
     val title: String = listOf(folder, name).filter { it.isNotEmpty() }.joinToString("/")
     val kdoc: Kdoc = kdocOf(story.code)
-    val controls: Map<String, Any> = controls(story, kdoc)
+    val controls: Map<String, Any> = controls(story, kdoc, stories)
     val args: Map<String, Any> =
         story.parameters
-            .filter { it.type !in listOf("action", "sample") }
+            .filter { it.type != "action" && (it.type != "sample" || it.isChosen) }
             .associate { parameter ->
                 parameter.name to
                     when (parameter.type) {
@@ -51,6 +52,10 @@ internal fun storyJs(story: StorybookStory, prefix: String): String {
     val description: String =
         if (kdoc.description.isEmpty()) ""
         else "description: { component: ${json(kdoc.description)} }, "
+    val slots: List<Map<String, Any>> =
+        story.parameters
+            .filter { it.isSlot }
+            .map { mapOf("name" to it.name, "nullable" to it.nullable) }
     return """
         |import { code, paint } from '../story.js';
         |
@@ -60,6 +65,7 @@ internal fun storyJs(story: StorybookStory, prefix: String): String {
         |  args: ${json(args)},
         |  parameters: {
         |    generated: ${json(story.code)},
+        |    slots: ${json(slots)},
         |    docs: { $description$source },
         |  },
         |};
@@ -69,7 +75,19 @@ internal fun storyJs(story: StorybookStory, prefix: String): String {
         .trimMargin()
 }
 
-private fun controls(story: StorybookStory, kdoc: Kdoc): Map<String, Any> {
+/** Its folder in the sidebar: its group, or else its package. */
+internal fun StorybookStory.folder(prefix: String): String = group.ifEmpty {
+    packageName.removePrefix(prefix).trim('.').replace('.', '/')
+}
+
+internal val StorybookStory.shownName: String
+    get() = name.ifEmpty { function }
+
+private fun controls(
+    story: StorybookStory,
+    kdoc: Kdoc,
+    stories: List<StorybookStory>,
+): Map<String, Any> {
     return story.parameters.associate { parameter ->
         val control: Map<String, Any> =
             when (parameter.type) {
@@ -78,12 +96,26 @@ private fun controls(story: StorybookStory, kdoc: Kdoc): Map<String, Any> {
                 "boolean" -> mapOf("control" to "boolean")
                 "enum",
                 "sealed" -> mapOf("control" to "select", "options" to parameter.options)
-                "action",
-                "sample" -> mapOf("control" to false)
+                "action" -> mapOf("control" to false)
+                "sample" -> chosen(parameter, stories)
                 else -> mapOf("control" to "number")
             }
         val description: String? = kdoc.parameters[parameter.name]
         parameter.name to
             if (description == null) control else control + ("description" to description)
     }
+}
+
+/** The list of what can stand for [parameter]: its sample, nothing, or any component. */
+private fun chosen(parameter: StorybookParameter, stories: List<StorybookStory>): Map<String, Any> {
+    if (!parameter.isChosen) return mapOf("control" to false)
+    val components: List<StorybookStory> =
+        if (parameter.isSlot) stories.sortedBy { it.function } else emptyList()
+    val nothing: List<String> = if (parameter.nullable) listOf("-") else emptyList()
+    val labels: Map<String, String> =
+        mapOf("" to "(sample)", "-" to "(none)") + components.associate { it.urlKey to it.function }
+    return mapOf(
+        "control" to mapOf("type" to "select", "labels" to labels),
+        "options" to listOf("") + nothing + components.map { it.urlKey },
+    )
 }

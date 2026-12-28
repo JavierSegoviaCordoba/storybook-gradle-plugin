@@ -7,6 +7,8 @@ internal val MANAGER_JS: String =
     import { AddonPanel, SyntaxHighlighter } from 'storybook/internal/components';
     import { addons, types, useParameter } from 'storybook/manager-api';
 
+    import { Slots } from './slots.js';
+
     const Generated = () =>
       React.createElement(
         SyntaxHighlighter,
@@ -15,6 +17,12 @@ internal val MANAGER_JS: String =
       );
 
     addons.register('kotlin/generated', () => {
+      addons.add('kotlin/slots/panel', {
+        type: types.PANEL,
+        title: 'Slots',
+        render: ({ active }) =>
+          React.createElement(AddonPanel, { active: !!active }, React.createElement(Slots)),
+      });
       addons.add('kotlin/generated/panel', {
         type: types.PANEL,
         title: 'Generated',

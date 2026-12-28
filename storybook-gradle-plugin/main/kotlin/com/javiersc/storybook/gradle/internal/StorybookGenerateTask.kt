@@ -52,10 +52,12 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
         webFolder.write(".storybook/main.js", MAIN_JS)
         webFolder.write(".storybook/preview.js", previewJs(docs.get(), theme))
         webFolder.write(".storybook/manager.js", MANAGER_JS)
+        webFolder.write(".storybook/slots.js", SLOTS_JS)
         webFolder.write("story.js", STORY_JS)
         val prefix: String = packagePrefix.orNull ?: stories.commonPackagePrefix()
+        webFolder.write(".storybook/components.js", componentsJs(stories, prefix))
         for (story in stories) {
-            webFolder.write("stories/${story.id}.stories.js", storyJs(story, prefix))
+            webFolder.write("stories/${story.id}.stories.js", storyJs(story, prefix, stories))
         }
     }
 
@@ -102,6 +104,8 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
                 options = (parameter["options"] as List<*>).map { "$it" },
                 arguments = parameter.number("arguments"),
                 samples = (parameter["samples"] as List<*>).map { "$it" },
+                nullable = parameter["nullable"] == true,
+                isSlot = parameter["slot"] == true,
             )
         }
 

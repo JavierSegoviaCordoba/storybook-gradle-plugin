@@ -67,7 +67,10 @@ private fun StorybookParameter.argument(key: String = name): String {
             ) {
                 "${options[it].kotlinText()} -> ${samples[it]}; "
             }
-        "sample" -> samples.single()
+        "sample" ->
+            // In parentheses, or the braces of a lambda are read as those of a block
+            if (nullable) "if ($read == \"-\") null else (${samples.single()})"
+            else samples.single()
         else -> {
             val received: List<String> = List(arguments) { "a$it" }
             val declared: String = if (received.isEmpty()) "" else received.joinToString() + " -> "
