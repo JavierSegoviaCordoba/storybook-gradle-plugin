@@ -10,6 +10,7 @@ internal val PARAMETERS_JS: String =
     import React, { useEffect, useRef } from 'react';
     import { COMPONENTS } from './components.js';
     import { choose } from './picker.js';
+    import { IconButton } from './icons.js';
 
     const h = React.createElement;
     const field = { padding: 4, width: 220 };
@@ -56,7 +57,9 @@ internal val PARAMETERS_JS: String =
         return h('div', { key },
           h('label', { style: { display: 'flex', gap: 8, padding: 4, alignItems: 'center' } },
             h('span', { style: { width: 140 } }, label),
-            input({ ...control, options }, value, change)),
+            control.type === 'icon'
+              ? h(IconButton, { chosen: value, nullable: control.nullable, onChoose: change })
+              : input({ ...control, options }, value, change)),
           (control.cases?.[value] ?? []).map((field) =>
             row(field, `${'$'}{key}-${'$'}{value}-${'$'}{field.name}`, `↳ ${'$'}{field.name}`)),
           control.type === 'slot' && value && h(Parameters, { component: value, path: key, args, updateArgs }));

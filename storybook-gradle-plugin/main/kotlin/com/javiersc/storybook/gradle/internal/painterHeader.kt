@@ -5,11 +5,18 @@ internal val PAINTER_HEADER: String =
     @file:OptIn(ExperimentalComposeUiApi::class, ExperimentalWasmJsInterop::class)
 
     import androidx.compose.foundation.background
+    import androidx.compose.foundation.Image
     import androidx.compose.foundation.clickable
     import androidx.compose.foundation.layout.Box
+    import androidx.compose.foundation.layout.Row
     import androidx.compose.foundation.layout.defaultMinSize
     import androidx.compose.foundation.layout.fillMaxSize
+    import androidx.compose.foundation.layout.fillMaxWidth
     import androidx.compose.foundation.layout.padding
+    import androidx.compose.foundation.text.BasicText
+    import androidx.compose.foundation.lazy.items
+    import androidx.compose.foundation.lazy.LazyColumn
+    import androidx.compose.foundation.layout.size
     import androidx.compose.runtime.Composable
     import androidx.compose.runtime.CompositionLocalProvider
     import androidx.compose.runtime.compositionLocalOf
@@ -18,6 +25,7 @@ internal val PAINTER_HEADER: String =
     import androidx.compose.runtime.remember
     import androidx.compose.runtime.setValue
     import androidx.compose.ui.ExperimentalComposeUiApi
+    import androidx.compose.ui.Alignment
     import androidx.compose.ui.Modifier
     import androidx.compose.ui.draw.drawBehind
     import androidx.compose.ui.geometry.Rect
@@ -38,6 +46,7 @@ internal val PAINTER_HEADER: String =
     import androidx.compose.ui.graphics.vector.ImageVector
     import androidx.compose.ui.graphics.vector.PathParser
     import androidx.compose.ui.graphics.vector.path
+    import androidx.compose.ui.graphics.vector.rememberVectorPainter
     import androidx.compose.ui.platform.LocalDensity
     import androidx.compose.ui.layout.onGloballyPositioned
     import androidx.compose.ui.layout.boundsInRoot
@@ -193,6 +202,10 @@ internal val PAINTER_HEADER: String =
             }
         }
         ComposeViewport(document.body!!) {
+            if (id == "icons") {
+                Icons(values)
+                return@ComposeViewport
+            }
             // The canvas fills the area, so this is the room of the `padded` layout of Storybook,
             // and what comes out of a component, as its shadow, is still drawn
             Themed(values) {

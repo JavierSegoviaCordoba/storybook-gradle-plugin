@@ -192,6 +192,10 @@ internal val STORY_JS: String =
         return `${'$'}{parameter.enum}.${'$'}{value}${'$'}{call}`;
       }
       if (parameter.type === 'action') return '{}';
+      if (parameter.type === 'icon') {
+        if (value === '-') return 'null';
+        return value ? value.split('-').slice(-2).join('.') : '…';
+      }
       if (parameter.type === 'sample') {
         if (value === '-') return 'null';
         return value ? `{ ${'$'}{value.split('-').pop()}() }` : '…';

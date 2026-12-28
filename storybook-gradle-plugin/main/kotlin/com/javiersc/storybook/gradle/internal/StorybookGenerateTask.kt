@@ -48,8 +48,13 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
                 "@StoryScreen with `storybook { screens(true) }`."
         }
         val theme: StorybookTheme? = theme()
+        val assets: List<StorybookAsset> =
+            entries()
+                .flatMap { it.maps("assets") }
+                .map { StorybookAsset(name = it.text("name"), call = it.text("call")) }
+                .sortedBy { it.name }
         val generatedFolder: File = generated.get().asFile.apply { deleteRecursively() }
-        generatedFolder.write("kotlin/StorybookPainter.kt", painterKotlin(stories, theme))
+        generatedFolder.write("kotlin/StorybookPainter.kt", painterKotlin(stories, theme, assets))
         generatedFolder.write("resources/index.html", painterHtml(module.get()))
         val webFolder: File = web.get().asFile
         webFolder.resolve("stories").deleteRecursively()
@@ -62,11 +67,18 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
         webFolder.write(".storybook/parameters.js", PARAMETERS_JS)
         webFolder.write(".storybook/picker.js", PICKER_JS)
         webFolder.write(".storybook/popover.js", POPOVER_JS)
+        webFolder.write(".storybook/icons.js", ICONS_JS)
         webFolder.write("story.js", STORY_JS)
         val prefix: String = packagePrefix.orNull ?: stories.commonPackagePrefix()
-        webFolder.write(".storybook/components.js", componentsJs(stories, prefix))
+        webFolder.write(
+            ".storybook/components.js",
+            componentsJs(stories, prefix) + assetsJs(assets),
+        )
         for (story in stories) {
-            webFolder.write("stories/${story.id}.stories.js", storyJs(story, prefix, stories))
+            webFolder.write(
+                "stories/${story.id}.stories.js",
+                storyJs(story, prefix, stories, assets),
+            )
         }
     }
 

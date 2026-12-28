@@ -20,6 +20,11 @@ internal fun componentsJs(stories: List<StorybookStory>, prefix: String): String
     return "export const COMPONENTS = ${JsonOutput.toJson(components)};\n"
 }
 
+internal fun assetsJs(assets: List<StorybookAsset>): String =
+    "export const ASSETS = " +
+        JsonOutput.toJson(assets.map { mapOf("key" to it.key, "name" to it.name) }) +
+        ";\n"
+
 /** How [parameter] is set inside a slot, or null when there is nothing to choose. */
 private fun control(parameter: StorybookParameter): Map<String, Any>? {
     val options: List<List<String>> =
@@ -62,6 +67,7 @@ internal val SLOTS_JS: String =
     import { COMPONENTS } from './components.js';
     import { Parameters } from './parameters.js';
     import { Picker, Preview, choose } from './picker.js';
+    import { IconPicker } from './icons.js';
 
     const h = React.createElement;
     const line = '1px solid rgba(128, 128, 128, 0.25)';
@@ -71,7 +77,7 @@ internal val SLOTS_JS: String =
       const [args, updateArgs] = useArgs();
       const [slot, setSlot] = useState();
       const [over, setOver] = useState();
-      if (slots.length === 0) return h('p', { style: { padding: 16 } }, 'This component has no slots.');
+      if (slots.length === 0) return h('p', { style: { padding: 16 } }, 'This component has no slots or icons.');
 
       const current = slots.find((it) => it.name === slot) ?? slots[0];
       return h('div', { style: { display: 'flex', height: '100%' } },
@@ -87,7 +93,11 @@ internal val SLOTS_JS: String =
             },
           }, it.name))),
         h('div', { style: { width: 260, overflow: 'auto', borderRight: line } },
-          h(Picker, {
+          current.icon ? h(IconPicker, {
+            chosen: args[current.name] ?? '',
+            nullable: current.nullable,
+            onChoose: (key) => choose(args, updateArgs, current.name, key),
+          }) : h(Picker, {
             chosen: args[current.name] ?? '',
             nullable: current.nullable,
             onChoose: (key) => choose(args, updateArgs, current.name, key),

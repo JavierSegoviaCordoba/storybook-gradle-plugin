@@ -13,43 +13,55 @@ internal fun painterHtml(module: String): String =
 """
 
 /** The wasm app that draws one story with the values that Storybook sends to it. */
-internal fun painterKotlin(stories: List<StorybookStory>, theme: StorybookTheme?): String =
-    buildString {
-        appendLine(PAINTER_HEADER)
-        // A screen fills the canvas
-        val screens: String = stories.filter { it.isScreen }.joinToString { "\"${it.id}\"" }
-        appendLine("private val screens: Set<String> = setOf<String>($screens)")
-        appendLine("@Composable")
-        appendLine(
-            "private fun Themed(values: Map<String, String>, content: @Composable () -> Unit) {"
-        )
-        if (theme == null) {
-            appendLine("    content()")
-        } else {
-            appendLine("    ${theme.function}(")
-            for (parameter in theme.parameters) {
-                appendLine(
-                    "        ${parameter.name} = ${parameter.argument("theme_${parameter.name}")},"
-                )
-            }
-            appendLine("        ${theme.content} = { content() },")
-            appendLine("    )")
+internal fun painterKotlin(
+    stories: List<StorybookStory>,
+    theme: StorybookTheme?,
+    assets: List<StorybookAsset> = emptyList(),
+): String = buildString {
+    appendLine(PAINTER_HEADER)
+    appendLine(PAINTER_ICONS)
+    // A screen fills the canvas
+    val screens: String = stories.filter { it.isScreen }.joinToString { "\"${it.id}\"" }
+    // Read when they are drawn: they can't be built before the drawing engine is loaded
+    val icons: String =
+        assets.joinToString("") {
+            """|
+               |    Triple("${it.key}", "${it.name}", { ${it.call} }),"""
+                .trimMargin()
         }
-        appendLine("}")
-        appendLine("@Composable")
-        appendLine("private fun Story(id: String, values: Map<String, String>) {")
-        appendLine("    when (id) {")
-        for (story in stories) {
-            appendLine("        \"${story.id}\" ->")
-            appendLine("            ${story.packageName}.${story.function}(")
-            for (parameter in story.parameters) {
-                appendLine("                ${parameter.name} = ${parameter.argument()},")
-            }
-            appendLine("            )")
+    appendLine(
+        "private val icons: List<Triple<String, String, () -> ImageVector>> = listOf($icons\n)"
+    )
+    appendLine("private val screens: Set<String> = setOf<String>($screens)")
+    appendLine("@Composable")
+    appendLine("private fun Themed(values: Map<String, String>, content: @Composable () -> Unit) {")
+    if (theme == null) {
+        appendLine("    content()")
+    } else {
+        appendLine("    ${theme.function}(")
+        for (parameter in theme.parameters) {
+            appendLine(
+                "        ${parameter.name} = ${parameter.argument("theme_${parameter.name}")},"
+            )
         }
-        appendLine("    }")
-        appendLine("}")
+        appendLine("        ${theme.content} = { content() },")
+        appendLine("    )")
     }
+    appendLine("}")
+    appendLine("@Composable")
+    appendLine("private fun Story(id: String, values: Map<String, String>) {")
+    appendLine("    when (id) {")
+    for (story in stories) {
+        appendLine("        \"${story.id}\" ->")
+        appendLine("            ${story.packageName}.${story.function}(")
+        for (parameter in story.parameters) {
+            appendLine("                ${parameter.name} = ${parameter.argument()},")
+        }
+        appendLine("            )")
+    }
+    appendLine("    }")
+    appendLine("}")
+}
 
 private fun StorybookParameter.argument(key: String = name): String {
     val read = "values[\"$key\"]"
@@ -70,6 +82,7 @@ private fun StorybookParameter.argument(key: String = name): String {
             ) {
                 "${options[it].kotlinText()} -> ${case(it, key)}; "
             }
+        "icon" -> iconArgument(read)
         "sample" ->
             // In parentheses, or the braces of a lambda are read as those of a block
             if (nullable) "if ($read == \"-\") null else (${samples.single()})"
@@ -91,6 +104,11 @@ private fun StorybookParameter.case(index: Int, key: String): String {
     val edited: List<String> =
         case.fields.map { "${it.name} = ${it.argument("$key-${case.name}-${it.name}")}" }
     return "${case.call}(${(case.fixed + edited).joinToString()})"
+}
+
+private fun StorybookParameter.iconArgument(read: String): String {
+    val chosen = "icon($read)"
+    return if (nullable) "if ($read == ${"-".kotlinText()}) null else $chosen" else chosen
 }
 
 private fun String.kotlinText(): String =

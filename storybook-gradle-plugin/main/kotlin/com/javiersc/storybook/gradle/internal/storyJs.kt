@@ -18,12 +18,13 @@ internal fun storyJs(
     story: StorybookStory,
     prefix: String,
     stories: List<StorybookStory>,
+    assets: List<StorybookAsset> = emptyList(),
 ): String {
     val folder: String = story.folder(prefix)
     val name: String = story.shownName
     val title: String = listOf(folder, name).filter { it.isNotEmpty() }.joinToString("/")
     val kdoc: Kdoc = kdocOf(story.code)
-    val controls: Map<String, Any> = controls(story, kdoc, stories)
+    val controls: Map<String, Any> = controls(story, kdoc, stories, assets)
     // Storybook orders the rows as the values: what is in a case goes right after its parameter
     val args: Map<String, Any> = buildMap {
         for (parameter in story.parameters) {
@@ -51,8 +52,10 @@ internal fun storyJs(
         else "description: { component: ${json(kdoc.description)} }, "
     val slots: List<Map<String, Any>> =
         story.parameters
-            .filter { it.isSlot }
-            .map { mapOf("name" to it.name, "nullable" to it.nullable) }
+            .filter { it.isSlot || it.type == "icon" }
+            .map {
+                mapOf("name" to it.name, "nullable" to it.nullable, "icon" to (it.type == "icon"))
+            }
     return """
         |import { code, paint } from '../story.js';
         |
@@ -104,9 +107,10 @@ private fun controls(
     story: StorybookStory,
     kdoc: Kdoc,
     stories: List<StorybookStory>,
+    assets: List<StorybookAsset>,
 ): Map<String, Any> = buildMap {
     for (parameter in story.parameters) {
-        val control: Map<String, Any> = control(parameter, stories)
+        val control: Map<String, Any> = control(parameter, stories, assets)
         val description: String? = kdoc.parameters[parameter.name]
         put(
             parameter.name,
@@ -119,7 +123,7 @@ private fun controls(
                     "name" to "↳ ${edited.field.name}",
                     "if" to mapOf("arg" to parameter.name, "eq" to edited.case),
                 )
-            put(edited.key, control(edited.field, stories) + shown)
+            put(edited.key, control(edited.field, stories, assets) + shown)
         }
     }
 }
@@ -127,6 +131,7 @@ private fun controls(
 private fun control(
     parameter: StorybookParameter,
     stories: List<StorybookStory>,
+    assets: List<StorybookAsset>,
 ): Map<String, Any> =
     when (parameter.type) {
         "string",
@@ -135,9 +140,24 @@ private fun control(
         "enum",
         "sealed" -> mapOf("control" to "select", "options" to parameter.options)
         "action" -> mapOf("control" to false)
+        "icon" -> iconList(parameter, assets)
         "sample" -> chosen(parameter, stories)
         else -> mapOf("control" to "number")
     }
+
+/** The icons by name; the panel `Slots` shows them drawn. */
+private fun iconList(
+    parameter: StorybookParameter,
+    assets: List<StorybookAsset>,
+): Map<String, Any> {
+    val nothing: List<String> = if (parameter.nullable) listOf("-") else emptyList()
+    val labels: Map<String, String> =
+        mapOf("" to "(sample)", "-" to "(none)") + assets.associate { it.key to it.name }
+    return mapOf(
+        "control" to mapOf("type" to "select", "labels" to labels),
+        "options" to listOf("") + nothing + assets.map { it.key },
+    )
+}
 
 /** The list of what can stand for [parameter]: its sample, nothing, or any component. */
 private fun chosen(parameter: StorybookParameter, stories: List<StorybookStory>): Map<String, Any> {

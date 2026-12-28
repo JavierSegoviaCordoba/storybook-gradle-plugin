@@ -44,15 +44,7 @@ internal class StoryCases(private val samples: StorySamples) {
         val name: String = parameter.name.asString()
         val enum: IrClass? = parameter.type.getClass()?.takeIf { it.kind == ClassKind.ENUM_CLASS }
         val options: List<String> = enum?.let(samples::entries).orEmpty()
-        val (type: String, sample: String) =
-            when (parameter.type.fqName) {
-                "kotlin.String" -> "string" to name
-                "kotlin.Boolean" -> "boolean" to "false"
-                "kotlin.Int" -> "int" to "0"
-                "kotlin.Float" -> "float" to "0"
-                "kotlin.Double" -> "double" to "0"
-                else -> "enum" to options.firstOrNull().orEmpty()
-            }
+        val (type: String, sample: String) = typed(parameter.type.fqName, name, options)
         val value: String? =
             when (val default = parameter.defaultValue?.expression) {
                 null -> sample
@@ -69,4 +61,16 @@ internal class StoryCases(private val samples: StorySamples) {
                 """"enum":${enum?.kotlinFqName?.asString().orEmpty().json()},""" +
                 """"options":[${options.joinToString(",") { it.json() }}]}"""
     }
+
+    /** The control of the type [id], with what it has without a default. */
+    private fun typed(id: String, name: String, options: List<String>): Pair<String, String> =
+        when (id) {
+            "kotlin.String" -> "string" to name
+            "kotlin.Boolean" -> "boolean" to "false"
+            "kotlin.Int" -> "int" to "0"
+            "kotlin.Float" -> "float" to "0"
+            "kotlin.Double" -> "double" to "0"
+            IMAGE_VECTOR -> "icon" to ""
+            else -> "enum" to options.firstOrNull().orEmpty()
+        }
 }
