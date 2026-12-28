@@ -17,6 +17,12 @@ fun TravelCard(
 ./gradlew storybookBuild   # writes it as a static site in build/storybook/site
 ```
 
+```kotlin
+storybook {
+    docs(false) // without the page of documentation of each component, on by default
+}
+```
+
 Node and Storybook are downloaded by Gradle: nothing has to be installed. It needs Kotlin 2.5.0 or
 newer.
 

@@ -12,6 +12,10 @@ repositories {
     google()
 }
 
+storybook { //
+    docs(false)
+}
+
 kotlin {
     jvm()
 

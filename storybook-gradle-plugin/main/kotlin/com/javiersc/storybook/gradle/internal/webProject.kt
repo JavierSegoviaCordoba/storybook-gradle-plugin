@@ -28,11 +28,8 @@ internal val MAIN_JS: String =
     """
         .trimIndent()
 
-internal val PREVIEW_JS: String =
-    """
-    export default { tags: ['autodocs'] };
-    """
-        .trimIndent()
+internal fun previewJs(docs: Boolean): String =
+    if (docs) "export default { tags: ['autodocs'] };" else "export default {};"
 
 internal val STORY_JS: String =
     """

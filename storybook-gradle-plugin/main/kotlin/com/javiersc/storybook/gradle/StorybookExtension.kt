@@ -8,6 +8,13 @@ public abstract class StorybookExtension {
     /** What the folders of Storybook leave out of the packages, the common prefix by default. */
     public abstract val packagePrefix: Property<String>
 
+    /** A page of documentation per component, that Storybook writes by itself. On by default. */
+    public abstract val docs: Property<Boolean>
+
+    public fun docs(enabled: Boolean) {
+        docs.set(enabled)
+    }
+
     public fun removePackagePrefix(prefix: String) {
         packagePrefix.set(prefix)
     }

@@ -27,6 +27,7 @@ internal fun configureStorybookWeb(project: Project, extension: StorybookExtensi
                 task.packagePrefix.set(extension.packagePrefix)
                 task.generated.set(build.dir("storybook/generated"))
                 task.web.set(web)
+                task.docs.set(extension.docs.orElse(true))
                 task.module.set(linked(project).flatMap { it.compilerOptions.moduleName })
             }
         project.tasks

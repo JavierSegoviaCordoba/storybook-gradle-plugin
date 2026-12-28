@@ -20,6 +20,8 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
 
     @get:Input @get:Optional abstract val packagePrefix: Property<String>
 
+    @get:Input abstract val docs: Property<Boolean>
+
     @get:Input abstract val module: Property<String>
 
     @get:OutputDirectory abstract val generated: DirectoryProperty
@@ -39,7 +41,7 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
         webFolder.resolve("stories").deleteRecursively()
         webFolder.write("package.json", PACKAGE_JSON)
         webFolder.write(".storybook/main.js", MAIN_JS)
-        webFolder.write(".storybook/preview.js", PREVIEW_JS)
+        webFolder.write(".storybook/preview.js", previewJs(docs.get()))
         webFolder.write("story.js", STORY_JS)
         val prefix: String = packagePrefix.orNull ?: stories.commonPackagePrefix()
         for (story in stories) {
