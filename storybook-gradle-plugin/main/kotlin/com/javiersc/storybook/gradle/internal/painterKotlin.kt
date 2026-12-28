@@ -69,9 +69,10 @@ private fun StorybookParameter.argument(key: String = name): String {
             }
         "sample" -> samples.single()
         else -> {
-            val received: String =
-                if (arguments > 1) List(arguments) { "_" }.joinToString() + " -> " else ""
-            "{ ${received}tell(\"action:$name\") }"
+            val received: List<String> = List(arguments) { "a$it" }
+            val declared: String = if (received.isEmpty()) "" else received.joinToString() + " -> "
+            val passed: String = (listOf("\"$name\"") + received).joinToString()
+            "{ ${declared}act($passed) }"
         }
     }
 }

@@ -12,7 +12,7 @@ import org.jetbrains.kotlin.gradle.tasks.Kotlin2JsCompile
 
 private const val LINK = "compileStorybookDevelopmentExecutableKotlinWasmJs"
 /** Kotlin puts there what it links, the drawing engine of Compose and the resources. */
-private const val PACKAGE = "wasmJsStorybookDevelopmentExecutableCompileSync"
+private const val PACKAGE = "wasmJsStorybookStorybookDevelopmentExecutableCompileSync"
 
 internal fun configureStorybookWeb(project: Project, extension: StorybookExtension) {
     val build = project.layout.buildDirectory

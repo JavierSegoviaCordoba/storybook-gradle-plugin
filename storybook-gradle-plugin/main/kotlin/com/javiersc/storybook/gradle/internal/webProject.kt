@@ -72,6 +72,8 @@ internal fun previewJs(docs: Boolean, theme: StorybookTheme?): String {
         if (docs) put("tags", listOf("autodocs"))
         put("globalTypes", globals)
         put("initialGlobals", initial)
+        // The canvas fills the area, and leaves the room itself
+        put("parameters", mapOf("layout" to "fullscreen"))
     }
     return "export default ${JsonOutput.toJson(preview)};"
 }
@@ -79,6 +81,7 @@ internal fun previewJs(docs: Boolean, theme: StorybookTheme?): String {
 internal val STORY_JS: String =
     """
     import { action } from 'storybook/actions';
+    import { useArgs } from 'storybook/preview-api';
 
     const frames = new WeakMap();
 
@@ -91,28 +94,70 @@ internal val STORY_JS: String =
       frame.element.contentWindow?.postMessage(frame.element.dataset.values, location.origin);
     };
 
+    // As in Compose, `onCheckedChange` is what changes `checked`: its control follows it
+    const called = (frame, name, values) => {
+      action(name)(...values);
+      const changed = name.match(/^on(.+)Change$/)?.[1];
+      if (!changed || values.length !== 1) return;
+      const argument = changed[0].toLowerCase() + changed.slice(1);
+      if (!(argument in frame.args)) return;
+      const current = frame.args[argument];
+      const [value] = values;
+      const next =
+        typeof current === 'boolean' ? value === 'true'
+        : typeof current === 'number' ? Number(value)
+        : value;
+      frame.updateArgs({ [argument]: next });
+    };
+
+    // Any way of writing a colour ends as #rrggbb, which is what the canvas reads
+    const hex = (color) => {
+      const context = document.createElement('canvas').getContext('2d');
+      context.fillStyle = color;
+      return context.fillStyle.startsWith('#') ? context.fillStyle : undefined;
+    };
+
+    // What Storybook would paint behind the story, which the canvas paints itself
+    const backdrop = (context) => {
+      const chosen = context.globals.backgrounds ?? {};
+      const options = context.parameters.backgrounds?.options
+        ?? { light: { value: '#F8F8F8' }, dark: { value: '#333333' } };
+      const color = options[chosen.value]?.value;
+      return {
+        ...(color && { 'storybook.background': hex(color) }),
+        'storybook.grid': String(Boolean(chosen.grid)),
+      };
+    };
+
     const create = (id) => {
       const element = document.createElement('iframe');
       element.src = `painter/index.html?id=${'$'}{encodeURIComponent(id)}`;
-      element.style.cssText = 'width: 100%; height: 240px; border: 0';
+      element.style.cssText = 'display: block; width: 100%; border: 0';
       // One object: what answers to the frame has to see the values that are set later
       const frame = { id, element, values: {} };
       window.addEventListener('message', (event) => {
         if (event.source !== element.contentWindow) return;
         if (event.data === 'ready') send(frame);
-        else if (String(event.data).startsWith('action:')) action(event.data.slice(7))();
+        else if (String(event.data).startsWith('action:')) {
+          const [name, ...values] = event.data.slice(7).split('&');
+          called(frame, name, values.map(decodeURIComponent));
+        }
       });
       return frame;
     };
 
     export const paint = (id) => (args, context) => {
+      const [, updateArgs] = useArgs();
       let frame = frames.get(context.canvasElement);
       if (!frame || frame.id !== id) {
         frame = create(id);
         frames.set(context.canvasElement, frame);
       }
+      frame.args = args;
+      frame.updateArgs = updateArgs;
+      frame.element.style.height = context.viewMode === 'docs' ? '240px' : '100vh';
       // What is chosen in the top bar goes to the theme
-      frame.values = { ...args, ...context.globals };
+      frame.values = { ...args, ...context.globals, ...backdrop(context) };
       send(frame);
       return frame.element;
     };

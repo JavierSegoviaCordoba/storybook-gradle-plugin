@@ -5,6 +5,8 @@ internal val PAINTER_HEADER: String =
     @file:OptIn(ExperimentalComposeUiApi::class, ExperimentalWasmJsInterop::class)
 
     import androidx.compose.foundation.background
+    import androidx.compose.foundation.layout.Box
+    import androidx.compose.foundation.layout.fillMaxSize
     import androidx.compose.foundation.layout.padding
     import androidx.compose.foundation.text.BasicText
     import androidx.compose.runtime.Composable
@@ -13,6 +15,8 @@ internal val PAINTER_HEADER: String =
     import androidx.compose.runtime.setValue
     import androidx.compose.ui.ExperimentalComposeUiApi
     import androidx.compose.ui.Modifier
+    import androidx.compose.ui.draw.drawBehind
+    import androidx.compose.ui.geometry.Offset
     import androidx.compose.ui.graphics.Color
     import androidx.compose.ui.graphics.SolidColor
     import androidx.compose.ui.graphics.painter.ColorPainter
@@ -31,6 +35,32 @@ internal val PAINTER_HEADER: String =
     private fun textOf(event: MessageEvent): String = js("String(event.data)")
 
     private fun tell(message: String): Unit = js("window.parent.postMessage(message, location.origin)")
+
+    private fun encode(text: String): String = js("encodeURIComponent(text)")
+
+    /**
+     * The background and the grid chosen in Storybook: the canvas is opaque, so what Storybook paints
+     * behind it would not be seen.
+     */
+    private fun Modifier.backdrop(values: Map<String, String>): Modifier =
+        fillMaxSize().drawBehind {
+            val chosen: String? = values["storybook.background"]?.removePrefix("#")
+            if (chosen != null) drawRect(Color(0xFF000000 or chosen.toLong(16)))
+            if (values["storybook.grid"] != "true") return@drawBehind
+            val cell: Float = 20.dp.toPx()
+            fun line(index: Int): Color = Color(0x80808080).copy(alpha = if (index % 5 == 0) 0.5f else 0.2f)
+            for (index in 0..(size.width / cell).toInt()) {
+                drawLine(line(index), Offset(index * cell, 0f), Offset(index * cell, size.height))
+            }
+            for (index in 0..(size.height / cell).toInt()) {
+                drawLine(line(index), Offset(0f, index * cell), Offset(size.width, index * cell))
+            }
+        }
+
+    /** A callback of the component, with what it received. */
+    private fun act(name: String, vararg values: Any?) {
+        tell("action:" + name + values.joinToString("") { "&" + encode(it.toString()) })
+    }
 
     /** Stands for the content that the component receives. */
     @Composable
@@ -70,7 +100,11 @@ internal val PAINTER_HEADER: String =
                     }
             }
         }
-        ComposeViewport(document.body!!) { Themed(values) { Story(id, values) } }
+        ComposeViewport(document.body!!) {
+            // The canvas fills the area, so this is the room of the `padded` layout of Storybook,
+            // and what comes out of a component, as its shadow, is still drawn
+            Themed(values) { Box(Modifier.backdrop(values).padding(16.dp)) { Story(id, values) } }
+        }
         tell("ready")
     }
     """

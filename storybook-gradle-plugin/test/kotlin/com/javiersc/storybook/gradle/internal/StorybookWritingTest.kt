@@ -30,7 +30,7 @@ class StorybookWritingTest {
             )
 
         painter shouldContain """title = values["title"] ?: "a \"quote\" \$","""
-        painter shouldContain """onPick = { _, _ -> tell("action:onPick") },"""
+        painter shouldContain """onPick = { a0, a1 -> act("onPick", a0, a1) },"""
         painter shouldContain """content = { Slot("content") },"""
     }
 
