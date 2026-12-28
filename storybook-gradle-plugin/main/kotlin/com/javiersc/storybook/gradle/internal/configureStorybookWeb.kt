@@ -1,6 +1,5 @@
 package com.javiersc.storybook.gradle.internal
 
-import com.github.gradle.node.npm.task.NpmTask
 import com.javiersc.storybook.gradle.StorybookExtension
 import java.io.File
 import org.gradle.api.Project
@@ -10,6 +9,7 @@ import org.gradle.api.file.FileCollection
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Sync
 import org.gradle.api.tasks.TaskProvider
+import org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsEnvSpec
 import org.jetbrains.kotlin.gradle.tasks.Kotlin2JsCompile
 
 private const val LINK = "compileStorybookDevelopmentExecutableKotlinWasmJs"
@@ -48,27 +48,22 @@ internal fun configureStorybookWeb(
             }
             .configureEach { it.dependsOn(generate) }
         val install =
-            project.tasks.register("storybookInstall", NpmTask::class.java) { task ->
-                task.dependsOn(generate)
-                task.args.set(listOf("install", "--no-audit", "--no-fund"))
-                task.workingDir.fileProvider(web.map { it.asFile })
-                task.inputs.file(web.map { it.file("package.json") })
-                task.outputs.file(web.map { it.file("package-lock.json") })
-            }
+            registerNpm(project, web, "storybookInstall", "install", "--no-audit", "--no-fund")
+        install.configure { task ->
+            task.dependsOn(generate)
+            task.inputs.file(web.map { it.file("package.json") })
+            task.outputs.file(web.map { it.file("package-lock.json") })
+        }
         val painter = registerPainter(project, web, install)
-        project.tasks.register("storybookRun", NpmTask::class.java) { task ->
+        registerNpm(project, web, "storybookRun", "run", "dev").configure { task ->
             task.group = STORYBOOK
             task.description = "Opens Storybook in the browser"
             task.dependsOn(install, painter)
-            task.args.set(listOf("run", "dev"))
-            task.workingDir.fileProvider(web.map { it.asFile })
         }
-        project.tasks.register("storybookBuild", NpmTask::class.java) { task ->
+        registerNpm(project, web, "storybookBuild", "run", "build").configure { task ->
             task.group = STORYBOOK
             task.description = "Writes Storybook as a static site"
             task.dependsOn(install, painter)
-            task.args.set(listOf("run", "build"))
-            task.workingDir.fileProvider(web.map { it.asFile })
         }
     }
 }
@@ -90,8 +85,8 @@ private fun packaged(project: Project): Provider<File> =
 private fun registerPainter(
     project: Project,
     web: Provider<Directory>,
-    install: TaskProvider<NpmTask>,
-): TaskProvider<NpmTask> {
+    install: TaskProvider<StorybookNpmTask>,
+): TaskProvider<StorybookNpmTask> {
     val resources =
         project.tasks.register("storybookResources", Sync::class.java) { task ->
             // The images and fonts of the module and of its libraries, when it uses Compose ones
@@ -107,11 +102,27 @@ private fun registerPainter(
             task.duplicatesStrategy = DuplicatesStrategy.EXCLUDE
             task.into(web.map { it.dir("public/composeResources") })
         }
-    return project.tasks.register("storybookPainter", NpmTask::class.java) { task ->
+    val painter = registerNpm(project, web, "storybookPainter", "run", "painter")
+    painter.configure { task ->
         task.dependsOn(install, resources)
         task.dependsOn(project.tasks.matching { it.name == PACKAGE })
         task.dependsOn(":kotlinWasmNpmInstall")
-        task.args.set(listOf("run", "painter"))
-        task.workingDir.fileProvider(web.map { it.asFile })
+    }
+    return painter
+}
+
+/** A task that runs npm with the Node that Kotlin downloads for Wasm. */
+private fun registerNpm(
+    project: Project,
+    web: Provider<Directory>,
+    name: String,
+    vararg arguments: String,
+): TaskProvider<StorybookNpmTask> {
+    val node = project.extensions.getByType(WasmNodeJsEnvSpec::class.java)
+    return project.tasks.register(name, StorybookNpmTask::class.java) { task ->
+        task.dependsOn(with(node) { project.nodeJsSetupTaskProvider })
+        task.node.set(node.executable)
+        task.arguments.set(arguments.toList())
+        task.directory.fileProvider(web.map { it.asFile })
     }
 }

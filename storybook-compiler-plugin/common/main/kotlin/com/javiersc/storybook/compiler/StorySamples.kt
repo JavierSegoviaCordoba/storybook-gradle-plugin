@@ -4,12 +4,16 @@ import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrEnumEntry
+import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.classifierOrNull
 import org.jetbrains.kotlin.ir.types.getClass
 import org.jetbrains.kotlin.ir.types.isMarkedNullable
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.primaryConstructor
+
+private const val LIST_SIZE = 3
 
 /** The Kotlin of a value of each type, for what has no control. */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
@@ -53,8 +57,21 @@ internal class StorySamples {
             "kotlin.Double" -> "0.0"
             "androidx.compose.ui.graphics.vector.ImageVector" -> "sampleIcon"
             "androidx.compose.ui.graphics.painter.Painter" -> "samplePicture"
+            "kotlin.collections.List" -> list(type, name)
             else -> type.getClass()?.let(::of)
         }
+
+    /** A list with a few items, so that it looks like one. */
+    private fun list(type: IrType, name: String): String? {
+        val element: IrType = type.typeArguments.singleOrNull() ?: return null
+        // What the items of a generic list are is up to whoever uses it: texts serve
+        val generic: Boolean = element.classifierOrNull is IrTypeParameterSymbol
+        val items: List<String?> =
+            List(LIST_SIZE) { index ->
+                if (generic) "\"$name ${index + 1}\"" else of(element, name)
+            }
+        return if (null in items) null else "listOf(${items.joinToString()})"
+    }
 
     private fun of(owner: IrClass): String? {
         val name: String = owner.kotlinFqName.asString()

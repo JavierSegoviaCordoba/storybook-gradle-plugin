@@ -15,7 +15,6 @@ hubdle {
             main {
                 dependencies {
                     api(project(":storybook-settings-gradle-plugin"))
-                    api(libs.node.gradle.plugin)
                     // The one of the project that applies it, never one of its own
                     compileOnly(libs.jetbrains.kotlin.gradle.plugin)
                 }

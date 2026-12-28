@@ -3,7 +3,6 @@ hubdle = "0.25.1"
 jetbrains-compose = "1.13.0"
 jetbrains-kotlin = "2.5.0"
 javiersc-kotlin-compiler-gradle-extensions = "0.18.0+2.5.0"
-node-gradle = "7.1.0"
 
 [libraries]
 jetbrains-compose-gradle-plugin = { module = "org.jetbrains.compose:compose-gradle-plugin", version.ref = "jetbrains-compose" }
@@ -11,7 +10,6 @@ javiersc-kotlin-compiler-gradle-extensions = { module = "com.javiersc.kotlin:kot
 jetbrains-kotlin-compiler = { module = "org.jetbrains.kotlin:kotlin-compiler", version.ref = "jetbrains-kotlin" }
 jetbrains-kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "jetbrains-kotlin" }
 jetbrains-kotlin-gradle-plugin-api = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin-api", version.ref = "jetbrains-kotlin" }
-node-gradle-plugin = { module = "com.github.node-gradle:gradle-node-plugin", version.ref = "node-gradle" }
 
 [plugins]
 javiersc-hubdle = { id = "com.javiersc.hubdle", version.ref = "hubdle" }
