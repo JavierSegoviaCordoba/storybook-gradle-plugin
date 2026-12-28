@@ -1,6 +1,5 @@
 package com.javiersc.storybook.compiler
 
-import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirNamedFunction
 import org.jetbrains.kotlin.fir.declarations.FirValueParameter
@@ -10,7 +9,9 @@ import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.name.Name
 
-internal typealias Report = (KtSourceElement?, String) -> Unit
+// TODO: report them as diagnostics of the compiler, so the IDE underlines them. The devkit loads
+//  the plugin without relocating `com.intellij`, which a diagnostic factory needs.
+internal typealias Report = (String) -> Unit
 
 /** The story of a function, as JSON, or null when something of it can't be shown. */
 internal class StoryReader(private val session: FirSession) {
@@ -35,7 +36,6 @@ internal class StoryReader(private val session: FirSession) {
         if (control == null) {
             val type = parameter.returnTypeRef.coneType.classId?.asSingleFqName()?.asString()
             report(
-                parameter.source,
                 "Storybook can't show the parameter '$name' of '$function' yet: its type is " +
                     "${type ?: "unknown"}. It shows String, Boolean, Int, Float, Double, enums " +
                     "and () -> Unit.",

@@ -20,6 +20,8 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
 
     @get:Input @get:Optional abstract val packagePrefix: Property<String>
 
+    @get:Input abstract val module: Property<String>
+
     @get:OutputDirectory abstract val generated: DirectoryProperty
 
     @get:OutputDirectory abstract val web: DirectoryProperty
@@ -32,7 +34,7 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
         }
         val generatedFolder: File = generated.get().asFile.apply { deleteRecursively() }
         generatedFolder.write("kotlin/StorybookPainter.kt", painterKotlin(stories))
-        generatedFolder.write("resources/index.html", PAINTER_HTML)
+        generatedFolder.write("resources/index.html", painterHtml(module.get()))
         val webFolder: File = web.get().asFile
         webFolder.resolve("stories").deleteRecursively()
         webFolder.write("package.json", PACKAGE_JSON)
@@ -46,13 +48,7 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
     }
 
     private fun read(): List<StorybookStory> =
-        catalog
-            .get()
-            .asFile
-            .listFiles()
-            .orEmpty()
-            .map { JsonSlurper().parse(it, "UTF-8") as Map<*, *> }
-            .filter { File(it.text("source")).exists() }
+        entries()
             .flatMap { it.maps("stories") }
             .map { story ->
                 StorybookStory(
@@ -73,6 +69,20 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
                 )
             }
             .sortedBy { it.id }
+
+    private fun entries(): List<Map<*, *>> {
+        val entries: List<Map<*, *>> =
+            catalog
+                .get()
+                .asFile
+                .listFiles()
+                .orEmpty()
+                .map { JsonSlurper().parse(it, "UTF-8") as Map<*, *> }
+                .filter { File(it.text("source")).exists() }
+        val errors: List<String> = entries.flatMap { it["errors"] as List<*> }.map { "$it" }
+        check(errors.isEmpty()) { errors.joinToString("\n") }
+        return entries
+    }
 
     private fun Map<*, *>.text(key: String): String = get(key) as String
 

@@ -47,7 +47,7 @@ internal data class StoryControl(
     }
 
     private fun fail(parameter: FirValueParameter, report: Report, reason: String): String? {
-        report(parameter.source, "Parameter '${parameter.name.asString()}': $reason.")
+        report("Parameter '${parameter.name.asString()}': $reason.")
         return null
     }
 

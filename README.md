@@ -12,7 +12,17 @@ fun TravelCard(
 )
 ```
 
-It is being built: it can't be used yet. It isn't an official project of Storybook.
+```shell
+./gradlew storybookRun     # opens Storybook in the browser
+./gradlew storybookBuild   # writes it as a static site in build/storybook/site
+```
+
+Node and Storybook are downloaded by Gradle: nothing has to be installed. It needs Kotlin 2.5.0 or
+newer.
+
+It is being built and isn't published yet: [`example`](example) uses it from the sources. It shows
+parameters that are `String`, `Boolean`, `Int`, `Float`, `Double`, enums and `() -> Unit`. It isn't
+an official project of Storybook.
 
 ## License
 

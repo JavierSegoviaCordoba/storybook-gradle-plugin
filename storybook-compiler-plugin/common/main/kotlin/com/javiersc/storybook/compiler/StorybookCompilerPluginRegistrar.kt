@@ -22,7 +22,6 @@ public class StorybookCompilerPluginRegistrar : DevKitComponentRegistrar {
 private class StorybookFir(private val catalog: File) : FirExtensionRegistrar() {
     override fun ExtensionRegistrarContext.configurePlugin() {
         +FirAdditionalCheckersExtension.Factory { session -> StorybookCheckers(session, catalog) }
-        registerDiagnosticContainers(StoryError)
     }
 }
 

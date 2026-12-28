@@ -1,12 +1,12 @@
 package com.javiersc.storybook.gradle.internal
 
-internal const val PAINTER_HTML: String =
+internal fun painterHtml(module: String): String =
     """<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
   <style>html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }</style>
-  <script src="storybook.js" defer></script>
+  <script type="module" src="$module.mjs"></script>
 </head>
 <body></body>
 </html>

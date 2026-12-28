@@ -11,6 +11,17 @@ does.
 | `storybook-compiler-plugin` | It reads them when the project compiles |
 | `storybook-gradle-plugin` | `storybook { … }`: the web build and Storybook |
 
+## How it works
+
+1. The compiler plugin only reads: it writes a catalog in `build/storybook/catalog` when
+   `compileKotlinWasmJs` runs. Its errors are written there too.
+2. `storybookGenerate` writes from it the Kotlin that draws the stories and the Storybook project.
+3. The `storybook` compilation of wasm links it. The browser loads what Kotlin links as it is, with
+   the drawing engine of Compose (`skiko`), in an iframe per story that gets the values by message.
+
+Try a change with `../gradlew storybookBuild` inside `example`, and use the site in a browser: a
+build that passes says nothing about what is seen.
+
 ## Rules
 
 1. **Storybook as it comes**: change it as little as possible.

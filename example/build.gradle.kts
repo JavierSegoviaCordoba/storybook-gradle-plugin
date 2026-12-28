@@ -5,6 +5,13 @@ plugins {
     id("com.javiersc.storybook")
 }
 
+// The Node plugin adds a repository to the project to download Node, and then Gradle leaves out the
+// ones of the settings
+repositories {
+    mavenCentral()
+    google()
+}
+
 kotlin {
     jvm()
 

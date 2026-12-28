@@ -44,7 +44,9 @@ internal val STORY_JS: String =
       const values = Object.entries(frame.values)
         .filter(([, value]) => value !== undefined)
         .map(([name, value]) => `${'$'}{encodeURIComponent(name)}=${'$'}{encodeURIComponent(value)}`);
-      frame.element.contentWindow?.postMessage(values.join('&'), location.origin);
+      // Storybook only writes the code again when the element changes
+      frame.element.dataset.values = values.join('&');
+      frame.element.contentWindow?.postMessage(frame.element.dataset.values, location.origin);
     };
 
     const create = (id) => {
