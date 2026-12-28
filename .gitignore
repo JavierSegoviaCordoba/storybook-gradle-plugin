@@ -1,0 +1,11 @@
+.gradle
+**/.gradle/**/*
+
+.idea/
+.kotlin/
+
+build
+**/build/**/*
+
+coverage-error.log
+local.properties
