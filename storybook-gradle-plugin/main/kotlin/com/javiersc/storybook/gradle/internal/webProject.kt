@@ -52,6 +52,8 @@ internal val MAIN_JS: String =
       addons: ['@storybook/addon-docs'],
       framework: '@storybook/html-vite',
       staticDirs: [{ from: '../painter', to: '/painter' }],
+      // They draw over HTML, and what is painted in a canvas is none for them
+      features: { measure: false, outline: false },
     };
     """
         .trimIndent()
