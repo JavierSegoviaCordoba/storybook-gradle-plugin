@@ -9,3 +9,4 @@ build
 
 coverage-error.log
 local.properties
+kotlin-js-store/

@@ -18,4 +18,5 @@ internal data class StorybookParameter(
     val value: String,
     val enumClass: String,
     val options: List<String>,
+    val arguments: Int,
 )

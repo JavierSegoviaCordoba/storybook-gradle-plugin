@@ -40,7 +40,13 @@ private fun StorybookParameter.argument(): String {
         "float" -> "($read ?: $fallback).toFloatOrNull() ?: 0f"
         "double" -> "($read ?: $fallback).toDoubleOrNull() ?: 0.0"
         "enum" -> "$enumClass.valueOf($read ?: $fallback)"
-        else -> "{ tell(\"action:$name\") }"
+        "slot" -> "{ Slot(${name.kotlinText()}) }"
+        "icon" -> "sampleIcon"
+        else -> {
+            val received: String =
+                if (arguments > 1) List(arguments) { "_" }.joinToString() + " -> " else ""
+            "{ ${received}tell(\"action:$name\") }"
+        }
     }
 }
 

@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.fir.resolve.toRegularClassSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.isMarkedNullable
+import org.jetbrains.kotlin.fir.types.type
 import org.jetbrains.kotlin.name.Name
 
 /** How a type is chosen in Storybook, and the value it has without any other. */
@@ -21,29 +22,43 @@ internal data class StoryControl(
     val fallback: String,
     val options: List<String> = emptyList(),
     val enumClass: String = "",
+    /** How many values a callback receives. */
+    val arguments: Int = 0,
 ) {
+    /** Whether a parameter with a default has a control: only when its value is known. */
+    fun isShown(parameter: FirValueParameter, session: FirSession): Boolean =
+        type !in listOf("slot", "icon") &&
+            (type == "action" ||
+                written(parameter, session) != null ||
+                kotlinDefault(parameter) != null)
+
     /** The value of `@StoryValue`, or else the default of Kotlin, or else [fallback]. */
     fun valueOf(parameter: FirValueParameter, session: FirSession, report: Report): String? {
-        val written: String? =
-            parameter
-                .getAnnotationByClassId(StoryIds.value, session)
-                ?.getStringArgument(Name.identifier("value"))
+        val written: String? = written(parameter, session)
+        val kotlin: String? = kotlinDefault(parameter)
+        val value: String? = written ?: kotlin
+        return when {
+            value != null && accepts(value) -> value
+            value != null -> fail(parameter, report, "'$value' is not a value of its type")
+            else -> fallback
+        }
+    }
+
+    private fun written(parameter: FirValueParameter, session: FirSession): String? =
+        parameter
+            .getAnnotationByClassId(StoryIds.value, session)
+            ?.getStringArgument(Name.identifier("value"))
+
+    private fun kotlinDefault(parameter: FirValueParameter): String? {
         val default = parameter.defaultValue
-        val kotlin: String? =
+        val value: String? =
             when (default) {
                 is FirLiteralExpression -> default.value?.toString()
                 is FirPropertyAccessExpression ->
                     (default.calleeReference as? FirNamedReference)?.name?.asString()
                 else -> null
-            }?.takeIf(::accepts)
-        val value: String? = written ?: kotlin
-        return when {
-            value != null && accepts(value) -> value
-            value != null -> fail(parameter, report, "'$value' is not a value of its type")
-            default != null && type != "action" ->
-                fail(parameter, report, "its default can't be read, write it in @StoryValue")
-            else -> fallback
-        }
+            }
+        return value?.takeIf(::accepts)
     }
 
     private fun fail(parameter: FirValueParameter, report: Report, reason: String): String? {
@@ -62,20 +77,31 @@ internal data class StoryControl(
         }
 }
 
+private const val COMPOSABLE = "androidx.compose.runtime.internal.ComposableFunction"
+
 internal class StoryControls(private val session: FirSession) {
 
     fun control(type: ConeKotlinType, name: String): StoryControl? {
-        if (type.isMarkedNullable) return null
-        return when (type.classId?.asSingleFqName()?.asString()) {
-            "kotlin.String" -> StoryControl("string", name)
-            "kotlin.Boolean" -> StoryControl("boolean", "false")
-            "kotlin.Int" -> StoryControl("int", "0")
-            "kotlin.Float" -> StoryControl("float", "0")
-            "kotlin.Double" -> StoryControl("double", "0")
-            "kotlin.Function0" -> StoryControl("action", "")
+        val id: String = type.classId?.asSingleFqName()?.asString().orEmpty()
+        // A callback may be absent, any other absent value has no control
+        val callback: Boolean = id.startsWith("kotlin.Function") && returnsUnit(type)
+        return when {
+            callback -> StoryControl("action", "", arguments = type.typeArguments.size - 1)
+            type.isMarkedNullable -> null
+            id == "kotlin.String" -> StoryControl("string", name)
+            id == "kotlin.Boolean" -> StoryControl("boolean", "false")
+            id == "kotlin.Int" -> StoryControl("int", "0")
+            id == "kotlin.Float" -> StoryControl("float", "0")
+            id == "kotlin.Double" -> StoryControl("double", "0")
+            id == "$COMPOSABLE" + "0" && returnsUnit(type) -> StoryControl("slot", name)
+            id == "androidx.compose.ui.graphics.vector.ImageVector" -> StoryControl("icon", name)
             else -> enum(type)
         }
     }
+
+    private fun returnsUnit(type: ConeKotlinType): Boolean =
+        type.typeArguments.lastOrNull()?.type?.classId?.asSingleFqName()?.asString() ==
+            "kotlin.Unit"
 
     private fun enum(type: ConeKotlinType): StoryControl? {
         val symbol = type.toRegularClassSymbol(session)?.takeIf { it.isEnumClass }

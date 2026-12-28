@@ -28,13 +28,15 @@ internal fun storyJs(story: StorybookStory, prefix: String): String {
                     "string" -> mapOf("control" to "text")
                     "boolean" -> mapOf("control" to "boolean")
                     "enum" -> mapOf("control" to "select", "options" to parameter.options)
-                    "action" -> mapOf("control" to false)
+                    "action",
+                    "slot",
+                    "icon" -> mapOf("control" to false)
                     else -> mapOf("control" to "number")
                 }
         }
     val args: Map<String, Any> =
         story.parameters
-            .filter { it.type != "action" }
+            .filter { it.type !in listOf("action", "slot", "icon") }
             .associate { parameter ->
                 parameter.name to
                     when (parameter.type) {

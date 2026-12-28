@@ -75,6 +75,7 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
                                 value = parameter.text("value"),
                                 enumClass = parameter.text("enum"),
                                 options = (parameter["options"] as List<*>).map { "$it" },
+                                arguments = parameter.number("arguments"),
                             )
                         },
                     code = source.substring(story.number("start"), story.number("end")),

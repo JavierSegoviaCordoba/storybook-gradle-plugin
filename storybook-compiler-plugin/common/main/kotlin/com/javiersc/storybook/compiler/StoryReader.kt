@@ -20,37 +20,58 @@ internal class StoryReader(private val session: FirSession) {
     fun read(packageName: String, function: FirNamedFunction, report: Report): String? {
         val annotation = function.getAnnotationByClassId(StoryIds.component, session)
         val name: String = function.name.asString()
-        val parameters: List<String?> =
+        val parameters: List<Parameter> =
             function.valueParameters.map { parameter -> parameter(name, parameter, report) }
+        val written: List<String> = parameters.filterIsInstance<Parameter.Written>().map { it.json }
         fun argument(key: String): String =
             annotation?.getStringArgument(Name.identifier(key)).orEmpty()
-        return if (annotation == null || null in parameters) {
+        return if (annotation == null || Parameter.Wrong in parameters) {
             null
         } else {
             """{"package":${packageName.json()},"function":${name.json()},""" +
                 """"group":${argument("group").json()},"name":${argument("name").json()},""" +
-                """"parameters":[${parameters.joinToString(",")}],""" +
+                """"parameters":[${written.joinToString(",")}],""" +
                 """"start":${function.source?.startOffset},"end":${function.source?.endOffset}}"""
         }
     }
 
-    private fun parameter(function: String, parameter: FirValueParameter, report: Report): String? {
+    private fun parameter(
+        function: String,
+        parameter: FirValueParameter,
+        report: Report,
+    ): Parameter {
         val name: String = parameter.name.asString()
         val control: StoryControl? =
             StoryControls(session).control(parameter.returnTypeRef.coneType, name)
-        val value: String? = control?.valueOf(parameter, session, report)
-        if (control == null) {
+        // What can't be chosen in Storybook keeps its default of Kotlin
+        val leftOut: Boolean =
+            parameter.defaultValue != null && control?.isShown(parameter, session) != true
+        val value: String? = if (leftOut) null else control?.valueOf(parameter, session, report)
+        if (control == null && !leftOut) {
             val type = parameter.returnTypeRef.coneType.classId?.asSingleFqName()?.asString()
             report(
                 "Storybook can't show the parameter '$name' of '$function' yet: its type is " +
-                    "${type ?: "unknown"}. It shows String, Boolean, Int, Float, Double, enums " +
-                    "and () -> Unit."
+                    "${type ?: "unknown"}. Give it a default value."
             )
         }
-        return value?.let {
-            """{"name":${name.json()},"type":${control.type.json()},"value":${it.json()},""" +
-                """"enum":${control.enumClass.json()},""" +
-                """"options":[${control.options.joinToString(",") { option -> option.json() }}]}"""
+        return when {
+            leftOut -> Parameter.LeftOut
+            control == null || value == null -> Parameter.Wrong
+            else ->
+                Parameter.Written(
+                    """{"name":${name.json()},"type":${control.type.json()},""" +
+                        """"value":${value.json()},"enum":${control.enumClass.json()},""" +
+                        """"arguments":${control.arguments},""" +
+                        """"options":[${control.options.joinToString(",") { it.json() }}]}"""
+                )
         }
+    }
+
+    private sealed interface Parameter {
+        data class Written(val json: String) : Parameter
+
+        data object LeftOut : Parameter
+
+        data object Wrong : Parameter
     }
 }

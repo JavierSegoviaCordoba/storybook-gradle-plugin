@@ -74,6 +74,8 @@ internal val STORY_JS: String =
       if (parameter.type === 'string') return JSON.stringify(value).replaceAll('${'$'}', '\\${'$'}');
       if (parameter.type === 'enum') return `${'$'}{parameter.enum}.${'$'}{value}`;
       if (parameter.type === 'action') return '{}';
+      if (parameter.type === 'slot') return '{ … }';
+      if (parameter.type === 'icon') return 'icon';
       if (parameter.type === 'float') return `${'$'}{value}f`;
       return String(value);
     };
