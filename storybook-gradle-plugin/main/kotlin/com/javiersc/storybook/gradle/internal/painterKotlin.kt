@@ -25,15 +25,20 @@ internal fun painterKotlin(
     // A screen fills the canvas
     val screens: String = stories.filter { it.isScreen }.joinToString { "\"${it.id}\"" }
     // Read when they are drawn: they can't be built before the drawing engine is loaded
-    val icons: String =
-        assets.joinToString("") {
-            """|
-               |    Triple("${it.key}", "${it.name}", { ${it.call} }),"""
-                .trimMargin()
-        }
-    appendLine(
-        "private val icons: List<Triple<String, String, () -> ImageVector>> = listOf($icons\n)"
-    )
+    for ((type, kind) in listOf("icon" to "ImageVector", "image" to "Painter")) {
+        val listed: String =
+            assets
+                .filter { it.type == type }
+                .joinToString("") {
+                    """|
+                       |    Triple("${it.key}", "${it.name}", @Composable { ${it.call} }),"""
+                        .trimMargin()
+                }
+        appendLine(
+            "private val ${type}s: List<Triple<String, String, @Composable () -> $kind>> = " +
+                "listOf($listed\n)"
+        )
+    }
     appendLine("private val screens: Set<String> = setOf<String>($screens)")
     appendLine("@Composable")
     appendLine("private fun Themed(values: Map<String, String>, content: @Composable () -> Unit) {")
@@ -92,7 +97,8 @@ private fun StorybookParameter.argument(key: String = name): String {
             ) {
                 "${options[it].kotlinText()} -> ${case(it, key)}; "
             }
-        "icon" -> iconArgument(read)
+        "icon",
+        "image" -> assetArgument(read)
         "sample" ->
             // In parentheses, or the braces of a lambda are read as those of a block
             if (nullable) "if ($read == \"-\") null else (${samples.single()})"
@@ -116,8 +122,8 @@ private fun StorybookParameter.case(index: Int, key: String): String {
     return "${case.call}(${(case.fixed + edited).joinToString()})"
 }
 
-private fun StorybookParameter.iconArgument(read: String): String {
-    val chosen = "icon($read)"
+private fun StorybookParameter.assetArgument(read: String): String {
+    val chosen = "${if (type == "icon") "icon" else "picture"}($read)"
     return if (nullable) "if ($read == ${"-".kotlinText()}) null else $chosen" else chosen
 }
 

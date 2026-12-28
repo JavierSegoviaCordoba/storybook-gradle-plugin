@@ -22,7 +22,8 @@ internal fun storyJs(
 ): String {
     val folder: String = story.folder(prefix)
     val name: String = story.shownName
-    val title: String = listOf(folder, name).filter { it.isNotEmpty() }.joinToString("/")
+    val root: String = if (story.isScreen) "Screens" else "Components"
+    val title: String = listOf(root, folder, name).filter { it.isNotEmpty() }.joinToString("/")
     val kdoc: Kdoc = kdocOf(story.code)
     val controls: Map<String, Any> = controls(story, kdoc, stories, assets)
     // Storybook orders the rows as the values: what is in a case goes right after its parameter
@@ -52,9 +53,10 @@ internal fun storyJs(
         else "description: { component: ${json(kdoc.description)} }, "
     val slots: List<Map<String, Any>> =
         story.parameters
-            .filter { it.isSlot || it.type == "icon" }
+            .filter { it.isSlot || it.type == "icon" || it.type == "image" }
             .map {
-                mapOf("name" to it.name, "nullable" to it.nullable, "icon" to (it.type == "icon"))
+                val asset: String = if (it.isSlot) "" else it.type
+                mapOf("name" to it.name, "nullable" to it.nullable, "asset" to asset)
             }
     return """
         |import { code, paint } from '../story.js';
@@ -140,13 +142,14 @@ private fun control(
         "enum",
         "sealed" -> mapOf("control" to "select", "options" to parameter.options)
         "action" -> mapOf("control" to false)
-        "icon" -> iconList(parameter, assets)
+        "icon",
+        "image" -> assetList(parameter, assets.filter { it.type == parameter.type })
         "sample" -> chosen(parameter, stories)
         else -> mapOf("control" to "number")
     }
 
-/** The icons by name; the panel `Slots` shows them drawn. */
-private fun iconList(
+/** The icons or images by name; the panel `Slots` shows them drawn. */
+private fun assetList(
     parameter: StorybookParameter,
     assets: List<StorybookAsset>,
 ): Map<String, Any> {

@@ -53,7 +53,13 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
         val assets: List<StorybookAsset> =
             entries()
                 .flatMap { it.maps("assets") }
-                .map { StorybookAsset(name = it.text("name"), call = it.text("call")) }
+                .map {
+                    StorybookAsset(
+                        name = it.text("name"),
+                        call = it.text("call"),
+                        type = it.text("type"),
+                    )
+                }
                 .sortedBy { it.name }
         val groups: List<StorybookTokens> = if (tokens.get()) tokenGroups() else emptyList()
         val generatedFolder: File = generated.get().asFile.apply { deleteRecursively() }

@@ -71,6 +71,7 @@ internal class StoryCases(private val samples: StorySamples) {
             "kotlin.Float" -> "float" to "0"
             "kotlin.Double" -> "double" to "0"
             IMAGE_VECTOR -> "icon" to ""
+            PAINTER -> "image" to ""
             else -> "enum" to options.firstOrNull().orEmpty()
         }
 }

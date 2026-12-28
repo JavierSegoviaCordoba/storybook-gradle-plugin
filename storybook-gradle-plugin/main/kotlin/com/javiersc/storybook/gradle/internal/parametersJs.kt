@@ -57,8 +57,10 @@ internal val PARAMETERS_JS: String =
         return h('div', { key },
           h('label', { style: { display: 'flex', gap: 8, padding: 4, alignItems: 'center' } },
             h('span', { style: { width: 140 } }, label),
-            control.type === 'icon'
-              ? h(IconButton, { chosen: value, nullable: control.nullable, onChoose: change })
+            control.type === 'icon' || control.type === 'image'
+              ? h(IconButton, {
+                  kind: control.type, chosen: value, nullable: control.nullable, onChoose: change,
+                })
               : input({ ...control, options }, value, change)),
           (control.cases?.[value] ?? []).map((field) =>
             row(field, `${'$'}{key}-${'$'}{value}-${'$'}{field.name}`, `↳ ${'$'}{field.name}`)),

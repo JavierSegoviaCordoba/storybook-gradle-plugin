@@ -54,6 +54,8 @@ internal val MAIN_JS: String =
       staticDirs: [{ from: '../painter', to: '/painter' }],
       // They draw over HTML, and what is painted in a canvas is none for them
       features: { measure: false, outline: false },
+      // By name, the components first, then the screens and the tokens
+      storySorts: [{ method: 'alphabetical', order: ['Components', 'Screens', 'Tokens'] }],
     };
     """
         .trimIndent()
@@ -192,8 +194,9 @@ internal val STORY_JS: String =
         return `${'$'}{parameter.enum}.${'$'}{value}${'$'}{call}`;
       }
       if (parameter.type === 'action') return '{}';
-      if (parameter.type === 'icon') {
+      if (parameter.type === 'icon' || parameter.type === 'image') {
         if (value === '-') return 'null';
+        if (String(value).startsWith('data:')) return 'uploadedImage';
         return value ? value.split('-').slice(-2).join('.') : '…';
       }
       if (parameter.type === 'sample') {

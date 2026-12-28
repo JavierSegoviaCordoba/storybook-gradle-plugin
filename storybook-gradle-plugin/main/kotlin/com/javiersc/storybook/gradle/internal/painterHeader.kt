@@ -6,7 +6,7 @@ internal val PAINTER_HEADER: String =
 
     import androidx.compose.foundation.background
     import androidx.compose.foundation.border
-    import androidx.compose.foundation.Image
+    import androidx.compose.foundation.Image as Picture
     import androidx.compose.foundation.clickable
     import androidx.compose.foundation.layout.Box
     import androidx.compose.foundation.layout.Row
@@ -41,6 +41,7 @@ internal val PAINTER_HEADER: String =
     import androidx.compose.ui.graphics.StrokeCap
     import androidx.compose.ui.graphics.StrokeJoin
     import androidx.compose.ui.graphics.painter.ColorPainter
+    import androidx.compose.ui.graphics.painter.BitmapPainter
     import androidx.compose.ui.graphics.drawscope.DrawScope
     import androidx.compose.ui.graphics.drawscope.Stroke
     import androidx.compose.ui.graphics.drawscope.withTransform
@@ -49,6 +50,7 @@ internal val PAINTER_HEADER: String =
     import androidx.compose.ui.graphics.vector.PathParser
     import androidx.compose.ui.graphics.vector.path
     import androidx.compose.ui.graphics.toArgb
+    import androidx.compose.ui.graphics.toComposeImageBitmap
     import androidx.compose.ui.graphics.vector.rememberVectorPainter
     import androidx.compose.ui.platform.LocalDensity
     import androidx.compose.ui.layout.onGloballyPositioned
@@ -59,7 +61,9 @@ internal val PAINTER_HEADER: String =
     import androidx.compose.ui.unit.Dp
     import androidx.compose.ui.text.TextStyle
     import androidx.compose.ui.window.ComposeViewport
+    import kotlin.io.encoding.Base64
     import kotlin.js.ExperimentalWasmJsInterop
+    import org.jetbrains.skia.Image
     import kotlinx.browser.document
     import kotlinx.browser.window
     import org.w3c.dom.MessageEvent
@@ -207,8 +211,8 @@ internal val PAINTER_HEADER: String =
             }
         }
         ComposeViewport(document.body!!) {
-            if (id == "icons") {
-                Icons(values)
+            if (id == "icons" || id == "images") {
+                Themed(values) { Assets(id, values) }
                 return@ComposeViewport
             }
             // The canvas fills the area, so this is the room of the `padded` layout of Storybook,

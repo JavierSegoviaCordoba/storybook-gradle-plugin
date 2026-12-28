@@ -85,8 +85,14 @@ private fun registerPainter(
 ): TaskProvider<NpmTask> {
     val resources =
         project.tasks.register("storybookResources", Sync::class.java) { task ->
-            task.dependsOn(project.tasks.matching { it.name == PACKAGE })
-            task.from(packaged(project).map { it.resolve("composeResources") })
+            // The images and fonts of the module and of its libraries, when it uses Compose ones
+            val aggregate = project.tasks.matching { it.name == "wasmJsAggregateResources" }
+            task.dependsOn(aggregate)
+            task.from(
+                project.layout.buildDirectory.dir(
+                    "kotlin-multiplatform-resources/aggregated-resources/wasmJs/composeResources"
+                )
+            )
             task.into(web.map { it.dir("public/composeResources") })
         }
     return project.tasks.register("storybookPainter", NpmTask::class.java) { task ->

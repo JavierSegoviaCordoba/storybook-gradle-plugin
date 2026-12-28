@@ -12,18 +12,20 @@ import org.jetbrains.kotlin.ir.types.classFqName
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 
 /**
- * The icons of [file], as JSON: its properties that are an `ImageVector`, at the top level or in an
- * object, that the code of the stories can read.
+ * The icons and images of [file], as JSON: its properties that are an `ImageVector` or a `Painter`,
+ * at the top level or in an object, that the code of the stories can read.
  */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 internal fun storyAssets(file: IrFile): List<String> =
-    file.declarations.flatMap(::properties).filter(::isIcon).map { property ->
+    file.declarations.flatMap(::properties).mapNotNull { property ->
         val name: String = property.name.asString()
         val owner = property.parent as? IrClass
         val call: String =
             if (owner == null) "${file.packageFqName.asString()}.$name"
             else "${owner.kotlinFqName.asString()}.$name"
-        """{"name":${name.json()},"call":${call.json()}}"""
+        kind(property)?.let {
+            """{"name":${name.json()},"call":${call.json()},"type":${it.json()}}"""
+        }
     }
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
@@ -37,11 +39,19 @@ private fun properties(declaration: IrDeclaration): List<IrProperty> =
         else -> emptyList()
     }
 
-private fun isIcon(property: IrProperty): Boolean {
-    val getter = property.getter ?: return false
-    return property.visibility != DescriptorVisibilities.PRIVATE &&
-        getter.parameters.all { it.kind == IrParameterKind.DispatchReceiver } &&
-        getter.returnType.classFqName?.asString() == IMAGE_VECTOR
+/** `icon` or `image`, or null when it is neither or can't be read. */
+private fun kind(property: IrProperty): String? {
+    val getter = property.getter
+    val isRead: Boolean =
+        property.visibility != DescriptorVisibilities.PRIVATE &&
+            getter?.parameters?.all { it.kind == IrParameterKind.DispatchReceiver } == true
+    return when (getter?.returnType?.classFqName?.asString().takeIf { isRead }) {
+        IMAGE_VECTOR -> "icon"
+        PAINTER -> "image"
+        else -> null
+    }
 }
 
 internal const val IMAGE_VECTOR: String = "androidx.compose.ui.graphics.vector.ImageVector"
+
+internal const val PAINTER: String = "androidx.compose.ui.graphics.painter.Painter"

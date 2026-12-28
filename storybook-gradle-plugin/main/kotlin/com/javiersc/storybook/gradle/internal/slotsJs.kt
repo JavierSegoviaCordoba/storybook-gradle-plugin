@@ -22,7 +22,9 @@ internal fun componentsJs(stories: List<StorybookStory>, prefix: String): String
 
 internal fun assetsJs(assets: List<StorybookAsset>): String =
     "export const ASSETS = " +
-        JsonOutput.toJson(assets.map { mapOf("key" to it.key, "name" to it.name) }) +
+        JsonOutput.toJson(
+            assets.map { mapOf("key" to it.key, "name" to it.name, "type" to it.type) }
+        ) +
         ";\n"
 
 /** How [parameter] is set inside a slot, or null when there is nothing to choose. */
@@ -77,7 +79,7 @@ internal val SLOTS_JS: String =
       const [args, updateArgs] = useArgs();
       const [slot, setSlot] = useState();
       const [over, setOver] = useState();
-      if (slots.length === 0) return h('p', { style: { padding: 16 } }, 'This component has no slots or icons.');
+      if (slots.length === 0) return h('p', { style: { padding: 16 } }, 'This component has no slots, icons or images.');
 
       const current = slots.find((it) => it.name === slot) ?? slots[0];
       return h('div', { style: { display: 'flex', height: '100%' } },
@@ -93,7 +95,8 @@ internal val SLOTS_JS: String =
             },
           }, it.name))),
         h('div', { style: { width: 260, overflow: 'auto', borderRight: line } },
-          current.icon ? h(IconPicker, {
+          current.asset ? h(IconPicker, {
+            kind: current.asset,
             chosen: args[current.name] ?? '',
             nullable: current.nullable,
             onChoose: (key) => choose(args, updateArgs, current.name, key),

@@ -48,8 +48,8 @@ internal data class StorybookCase(
     val fields: List<StorybookParameter>,
 )
 
-/** An icon of the project, that can be chosen for a parameter. */
-internal data class StorybookAsset(val name: String, val call: String) {
+/** An icon or an image of the project, that can be chosen for a parameter. */
+internal data class StorybookAsset(val name: String, val call: String, val type: String = "icon") {
     /** Its value in Storybook, whose URL takes no dots. */
     val key: String = call.replace('.', '-')
 }

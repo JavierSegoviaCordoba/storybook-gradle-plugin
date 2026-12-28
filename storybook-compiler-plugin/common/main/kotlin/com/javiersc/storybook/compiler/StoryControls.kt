@@ -130,7 +130,12 @@ internal class StoryControls {
         fillsNull: Boolean = false,
     ): StoryControl? {
         // An icon is chosen among the ones of the project
-        val kind: String = if (type.fqName == IMAGE_VECTOR) "icon" else "sample"
+        val kind: String =
+            when (type.fqName) {
+                IMAGE_VECTOR -> "icon"
+                PAINTER -> "image"
+                else -> "sample"
+            }
         val sample: String? =
             if (type.fqName in PICTURES) samples.picture(type) else samples.of(type, name)
         return sample?.let {
