@@ -15,6 +15,24 @@ class StorybookWritingTest {
     }
 
     @Test
+    fun `components and screens have their own root in the sidebar`() {
+        val component: StorybookStory = story("com.example.cards").copy(group = "Cards")
+
+        component.title("com.example") shouldBe "Components/Cards/" + component.shownName
+        component.copy(isScreen = true).title("com.example") shouldContain "Screens/Cards/"
+    }
+
+    @Test
+    fun `the boxes of the filter say how much a component is used`() {
+        val component: StorybookStory = story("com.example")
+
+        component.tags(counted = false) shouldBe emptyList()
+        component.tags(counted = true) shouldBe listOf("Unused")
+        component.copy(uses = 9).tags(counted = true) shouldBe listOf("Used")
+        component.copy(uses = 10).tags(counted = true) shouldBe listOf("Used", "Used 10+ times")
+    }
+
+    @Test
     fun `a screen is not offered for a slot`() {
         val screen: StorybookStory = story("com.example").copy(function = "Home", isScreen = true)
 

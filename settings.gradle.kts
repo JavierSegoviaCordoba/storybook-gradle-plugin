@@ -21,8 +21,6 @@ plugins {
 }
 
 hubdleSettings {
-    // `example` is a build of its own, that includes this one: it can't be a module of it
-    autoInclude { enabled(false) }
     coverage()
 }
 

@@ -9,7 +9,12 @@ does.
 |---|---|
 | `storybook-runtime` | The annotations, for every target |
 | `storybook-compiler-plugin` | It reads them when the project compiles |
-| `storybook-gradle-plugin` | `storybook { … }`: the web build and Storybook |
+| `storybook-gradle-plugin` | `com.javiersc.storybook`: the web build and Storybook |
+| `storybook-settings-gradle-plugin` | `com.javiersc.storybook.settings`: counts in every module |
+
+What `settings.gradle.kts` loads sees no class of the projects, so the settings module uses only the
+API of compiler plugins (`kotlin-gradle-plugin-api`), and the other one `compileOnly` Kotlin.
+Neither uses reflection, and both keep project isolation and the configuration cache.
 
 ## How it works
 
@@ -19,8 +24,10 @@ does.
 3. The `storybook` compilation of wasm links it. The browser loads what Kotlin links as it is, with
    the drawing engine of Compose (`skiko`), in an iframe per story that gets the values by message.
 
-Try a change with `../gradlew storybookBuild` inside `example`, and use the site in a browser: a
-build that passes says nothing about what is seen.
+Try a change in a throwaway project outside the repository, with `storybookBuild`, and use the site
+in a browser: a build that passes says nothing about what is seen. With several modules, publish to
+a temporary repository (`publishToMavenLocal -Dmaven.repo.local=… -Ppublishing.nonSemver=true`) and
+try Kotlin declared in `settings`, in the root, in a module and in `buildSrc`.
 
 ## Rules
 
