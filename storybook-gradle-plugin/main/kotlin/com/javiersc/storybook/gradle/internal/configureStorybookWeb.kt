@@ -77,9 +77,9 @@ private fun packaged(project: Project): Provider<File> =
     linked(project)
         .flatMap { it.compilerOptions.moduleName }
         .map { module ->
-            project.rootProject.layout.buildDirectory
-                .dir("wasm/packages/$module/kotlin")
-                .get()
+            // Without reaching into the root project, as project isolation asks
+            project.isolated.rootProject.projectDirectory
+                .dir("build/wasm/packages/$module/kotlin")
                 .asFile
         }
 
@@ -104,7 +104,7 @@ private fun registerPainter(
     return project.tasks.register("storybookPainter", NpmTask::class.java) { task ->
         task.dependsOn(install, resources)
         task.dependsOn(project.tasks.matching { it.name == PACKAGE })
-        task.dependsOn(project.rootProject.tasks.matching { it.name == "kotlinWasmNpmInstall" })
+        task.dependsOn(":kotlinWasmNpmInstall")
         task.args.set(listOf("run", "painter"))
         task.workingDir.fileProvider(web.map { it.asFile })
     }

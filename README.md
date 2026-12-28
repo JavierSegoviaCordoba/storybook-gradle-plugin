@@ -45,11 +45,23 @@ an official project of Storybook.
 
 The top bar has a button `Order`, that lists the components by name or by how many times the code
 calls them, and the filter of the sidebar has the boxes `Used`, `Unused` and `Used 10+ times`. The
-compiler counts the calls of the module. To count those of other modules too, apply the plugin to
-them and add them:
+compiler counts the calls.
+
+## Several modules
 
 ```kotlin
-dependencies {
-    storybookUsage(project(":app"))
+// settings.gradle.kts
+plugins { id("com.javiersc.storybook.settings") version "<version>" }
+
+storybook { aggregator(":storybook") } // the root project without it
+```
+
+```kotlin
+// build.gradle.kts of the aggregator, the only one that declares something
+plugins {
+    kotlin("multiplatform")
+    id("com.javiersc.storybook") version "<version>"
 }
 ```
+
+Every other Kotlin Multiplatform module is counted without touching it, however Kotlin is declared.

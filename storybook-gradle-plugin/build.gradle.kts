@@ -14,8 +14,16 @@ hubdle {
 
             main {
                 dependencies {
-                    api(libs.jetbrains.kotlin.gradle.plugin)
+                    api(project(":storybook-settings-gradle-plugin"))
                     api(libs.node.gradle.plugin)
+                    // The one of the project that applies it, never one of its own
+                    compileOnly(libs.jetbrains.kotlin.gradle.plugin)
+                }
+            }
+
+            test {
+                dependencies { //
+                    implementation(libs.jetbrains.kotlin.gradle.plugin)
                 }
             }
         }
@@ -36,14 +44,3 @@ hubdle {
         }
     }
 }
-
-val writeVersion =
-    tasks.register("writeStorybookVersion") {
-        val version = provider { project.version.toString() }
-        val folder = layout.buildDirectory.dir("generated/version")
-        inputs.property("version", version)
-        outputs.dir(folder)
-        doLast { folder.get().file("storybook-version.txt").asFile.writeText(version.get()) }
-    }
-
-tasks.named<Copy>("processResources") { from(writeVersion) }

@@ -26,4 +26,9 @@ hubdleSettings {
     coverage()
 }
 
-include(":storybook-compiler-plugin", ":storybook-gradle-plugin", ":storybook-runtime")
+include(
+    ":storybook-compiler-plugin",
+    ":storybook-gradle-plugin",
+    ":storybook-runtime",
+    ":storybook-settings-gradle-plugin",
+)
