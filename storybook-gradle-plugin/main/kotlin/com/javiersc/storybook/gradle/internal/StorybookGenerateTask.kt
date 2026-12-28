@@ -116,6 +116,28 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
                 samples = (parameter["samples"] as List<*>).map { "$it" },
                 nullable = parameter["nullable"] == true,
                 isSlot = parameter["slot"] == true,
+                cases = parameter.cases(),
+            )
+        }
+
+    private fun Map<*, *>.cases(): List<StorybookCase> =
+        maps("cases").map { case ->
+            StorybookCase(
+                name = case.text("name"),
+                call = case.text("call"),
+                fixed = (case["fixed"] as List<*>).map { "$it" },
+                fields =
+                    case.maps("fields").map { field ->
+                        StorybookParameter(
+                            name = field.text("name"),
+                            type = field.text("type"),
+                            value = field.text("value"),
+                            enumClass = field.text("enum"),
+                            options = (field["options"] as List<*>).map { "$it" },
+                            arguments = 0,
+                            samples = emptyList(),
+                        )
+                    },
             )
         }
 

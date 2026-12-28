@@ -7,7 +7,7 @@ package com.javiersc.storybook.gradle.internal
  */
 internal val PARAMETERS_JS: String =
     """
-    import React from 'react';
+    import React, { useEffect, useRef } from 'react';
     import { COMPONENTS } from './components.js';
     import { choose } from './picker.js';
 
@@ -26,9 +26,19 @@ internal val PARAMETERS_JS: String =
         return h('select', { value, style: field, onChange: (event) => change(event.target.value) },
           control.options.map(([key, label]) => h('option', { key, value: key }, label)));
       }
+      return h(Typed, { type: control.type === 'string' ? 'text' : 'number', value, change });
+    };
+
+    // It keeps what is typed: the args come back later, and would undo the last letters
+    const Typed = ({ type, value, change }) => {
+      const element = useRef();
+      useEffect(() => {
+        if (document.activeElement !== element.current) element.current.value = value;
+      }, [value]);
       return h('input', {
-        type: control.type === 'string' ? 'text' : 'number',
-        value,
+        ref: element,
+        type,
+        defaultValue: value,
         style: field,
         onChange: (event) => change(event.target.value),
       });
@@ -37,8 +47,7 @@ internal val PARAMETERS_JS: String =
     export const Parameters = ({ component, path, args, updateArgs }) => {
       const found = COMPONENTS.find((it) => it.key === component);
       if (!found) return null;
-      return h('div', { style: { padding: '4px 0 4px 12px' } }, found.controls.map((control) => {
-        const key = `${'$'}{path}-${'$'}{control.name}`;
+      const row = (control, key, label) => {
         const value = args[key] ?? control.value;
         const change = (next) => choose(args, updateArgs, key, next);
         const options = control.type === 'slot'
@@ -46,10 +55,14 @@ internal val PARAMETERS_JS: String =
           : control.options;
         return h('div', { key },
           h('label', { style: { display: 'flex', gap: 8, padding: 4, alignItems: 'center' } },
-            h('span', { style: { width: 140 } }, control.name),
+            h('span', { style: { width: 140 } }, label),
             input({ ...control, options }, value, change)),
+          (control.cases?.[value] ?? []).map((field) =>
+            row(field, `${'$'}{key}-${'$'}{value}-${'$'}{field.name}`, `↳ ${'$'}{field.name}`)),
           control.type === 'slot' && value && h(Parameters, { component: value, path: key, args, updateArgs }));
-      }));
+      };
+      return h('div', { style: { padding: '4px 0 4px 12px' } },
+        found.controls.map((control) => row(control, `${'$'}{path}-${'$'}{control.name}`, control.name)));
     };
     """
         .trimIndent()

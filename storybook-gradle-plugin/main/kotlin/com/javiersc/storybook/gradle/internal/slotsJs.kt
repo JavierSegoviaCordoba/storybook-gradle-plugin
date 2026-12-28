@@ -45,7 +45,10 @@ private fun control(parameter: StorybookParameter): Map<String, Any>? {
             "nullable" to parameter.nullable,
         )
     if (!shown) return null
-    return if (options.isEmpty()) control else control + ("options" to options)
+    val cases: Map<String, Any> =
+        parameter.cases.associate { case -> case.name to case.fields.mapNotNull(::control) }
+    val complete: Map<String, Any> = control + ("cases" to cases)
+    return if (options.isEmpty()) complete else complete + ("options" to options)
 }
 
 /**

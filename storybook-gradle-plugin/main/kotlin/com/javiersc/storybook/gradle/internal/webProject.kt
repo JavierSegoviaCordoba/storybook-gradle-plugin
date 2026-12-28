@@ -177,12 +177,20 @@ internal val STORY_JS: String =
       return frame.element;
     };
 
-    const written = (parameter, value) => {
+    const written = (parameter, value, args, path) => {
       if (parameter.type === 'string') return JSON.stringify(value).replaceAll('${'$'}', '\\${'$'}');
       if (parameter.type === 'string?') {
         return value ? written({ type: 'string' }, value) : 'null';
       }
-      if (parameter.type === 'enum' || parameter.type === 'sealed') return `${'$'}{parameter.enum}.${'$'}{value}`;
+      if (parameter.type === 'enum') return `${'$'}{parameter.enum}.${'$'}{value}`;
+      if (parameter.type === 'sealed') {
+        const fields = (parameter.cases?.[value] ?? []).map((field) => {
+          const key = `${'$'}{path}-${'$'}{value}-${'$'}{field.name}`;
+          return `${'$'}{field.name} = ${'$'}{written(field, args[key])}`;
+        });
+        const call = fields.length ? `(${'$'}{fields.join(', ')})` : '';
+        return `${'$'}{parameter.enum}.${'$'}{value}${'$'}{call}`;
+      }
       if (parameter.type === 'action') return '{}';
       if (parameter.type === 'sample') {
         if (value === '-') return 'null';
@@ -194,7 +202,7 @@ internal val STORY_JS: String =
 
     export const code = (name, parameters) => (_, context) => {
       const lines = parameters.map(
-        (parameter) => `    ${'$'}{parameter.name} = ${'$'}{written(parameter, context.args[parameter.name])},`
+        (parameter) => `    ${'$'}{parameter.name} = ${'$'}{written(parameter, context.args[parameter.name], context.args, parameter.name)},`
       );
       return `${'$'}{name}(\n${'$'}{lines.join('\n')}\n)`;
     };

@@ -66,9 +66,9 @@ private fun StorybookParameter.argument(key: String = name): String {
             options.indices.drop(1).joinToString(
                 prefix = "when ($read) { ",
                 separator = "",
-                postfix = "else -> ${samples.first()} }",
+                postfix = "else -> ${case(0, key)} }",
             ) {
-                "${options[it].kotlinText()} -> ${samples[it]}; "
+                "${options[it].kotlinText()} -> ${case(it, key)}; "
             }
         "sample" ->
             // In parentheses, or the braces of a lambda are read as those of a block
@@ -82,6 +82,15 @@ private fun StorybookParameter.argument(key: String = name): String {
             "{ ${declared}act($passed) }"
         }
     }
+}
+
+/** The Kotlin of the option [index] of a sealed type, with what was set in it. */
+private fun StorybookParameter.case(index: Int, key: String): String {
+    val case: StorybookCase? = cases.firstOrNull { it.name == options[index] }
+    if (case == null || case.fields.isEmpty()) return samples[index]
+    val edited: List<String> =
+        case.fields.map { "${it.name} = ${it.argument("$key-${case.name}-${it.name}")}" }
+    return "${case.call}(${(case.fixed + edited).joinToString()})"
 }
 
 private fun String.kotlinText(): String =

@@ -24,26 +24,23 @@ internal fun storyJs(
     val title: String = listOf(folder, name).filter { it.isNotEmpty() }.joinToString("/")
     val kdoc: Kdoc = kdocOf(story.code)
     val controls: Map<String, Any> = controls(story, kdoc, stories)
-    val args: Map<String, Any> =
-        story.parameters
-            .filter { it.type != "action" && (it.type != "sample" || it.isChosen) }
-            .associate { parameter ->
-                parameter.name to
-                    when (parameter.type) {
-                        "boolean" -> parameter.value.toBoolean()
-                        "int" -> parameter.value.toInt()
-                        "float",
-                        "double" -> parameter.value.toDouble()
-                        else -> parameter.value
-                    }
+    // Storybook orders the rows as the values: what is in a case goes right after its parameter
+    val args: Map<String, Any> = buildMap {
+        for (parameter in story.parameters) {
+            val type: String = parameter.type
+            if (type != "action" && (type != "sample" || parameter.isChosen)) {
+                put(parameter.name, parameter.typedValue())
             }
-    val parameters: List<Map<String, String>> =
-        story.parameters.map {
-            mapOf(
-                "name" to it.name,
-                "type" to it.type,
-                "enum" to it.enumClass.substringAfterLast('.'),
-            )
+            for (edited in parameter.edited()) put(edited.key, edited.field.typedValue())
+        }
+    }
+    val parameters: List<Map<String, Any>> =
+        story.parameters.map { parameter ->
+            parameter.written() +
+                ("cases" to
+                    parameter.cases.associate { case ->
+                        case.name to case.fields.map { it.written() }
+                    })
         }
     fun json(value: Any): String = JsonOutput.toJson(value)
     val source: String =
@@ -83,28 +80,64 @@ internal fun StorybookStory.folder(prefix: String): String = group.ifEmpty {
 internal val StorybookStory.shownName: String
     get() = name.ifEmpty { function }
 
+/** What Storybook writes in the code of a parameter. */
+private fun StorybookParameter.written(): Map<String, String> =
+    mapOf("name" to name, "type" to type, "enum" to enumClass.substringAfterLast('.'))
+
+private fun StorybookParameter.typedValue(): Any =
+    when (type) {
+        "boolean" -> value.toBoolean()
+        "int" -> value.toInt()
+        "float",
+        "double" -> value.toDouble()
+        else -> value
+    }
+
+/** A field of a case of a sealed type, under the key of its control. */
+private class Edited(val key: String, val case: String, val field: StorybookParameter)
+
+private fun StorybookParameter.edited(): List<Edited> = cases.flatMap { case ->
+    case.fields.map { Edited("$name-${case.name}-${it.name}", case.name, it) }
+}
+
 private fun controls(
     story: StorybookStory,
     kdoc: Kdoc,
     stories: List<StorybookStory>,
-): Map<String, Any> {
-    return story.parameters.associate { parameter ->
-        val control: Map<String, Any> =
-            when (parameter.type) {
-                "string",
-                "string?" -> mapOf("control" to "text")
-                "boolean" -> mapOf("control" to "boolean")
-                "enum",
-                "sealed" -> mapOf("control" to "select", "options" to parameter.options)
-                "action" -> mapOf("control" to false)
-                "sample" -> chosen(parameter, stories)
-                else -> mapOf("control" to "number")
-            }
+): Map<String, Any> = buildMap {
+    for (parameter in story.parameters) {
+        val control: Map<String, Any> = control(parameter, stories)
         val description: String? = kdoc.parameters[parameter.name]
-        parameter.name to
-            if (description == null) control else control + ("description" to description)
+        put(
+            parameter.name,
+            if (description == null) control else control + ("description" to description),
+        )
+        // Right under it, and only while its case is chosen
+        for (edited in parameter.edited()) {
+            val shown: Map<String, Any> =
+                mapOf(
+                    "name" to "↳ ${edited.field.name}",
+                    "if" to mapOf("arg" to parameter.name, "eq" to edited.case),
+                )
+            put(edited.key, control(edited.field, stories) + shown)
+        }
     }
 }
+
+private fun control(
+    parameter: StorybookParameter,
+    stories: List<StorybookStory>,
+): Map<String, Any> =
+    when (parameter.type) {
+        "string",
+        "string?" -> mapOf("control" to "text")
+        "boolean" -> mapOf("control" to "boolean")
+        "enum",
+        "sealed" -> mapOf("control" to "select", "options" to parameter.options)
+        "action" -> mapOf("control" to false)
+        "sample" -> chosen(parameter, stories)
+        else -> mapOf("control" to "number")
+    }
 
 /** The list of what can stand for [parameter]: its sample, nothing, or any component. */
 private fun chosen(parameter: StorybookParameter, stories: List<StorybookStory>): Map<String, Any> {

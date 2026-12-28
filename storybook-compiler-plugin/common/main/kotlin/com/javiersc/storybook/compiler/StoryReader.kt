@@ -124,6 +124,7 @@ internal class StoryReader(
                 """"nullable":${control.nullable},""" +
                 """"slot":${control.slot},""" +
                 """"options":[${control.options.joinToString(",") { it.json() }}],""" +
+                """"cases":[${control.cases.joinToString(",")}],""" +
                 """"samples":[${control.samples.joinToString(",") { it.json() }}]}"""
         )
 

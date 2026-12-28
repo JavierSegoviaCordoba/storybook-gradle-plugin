@@ -31,6 +31,8 @@ internal data class StoryControl(
     val slot: Boolean = false,
     /** Whether `null` can be chosen. */
     val nullable: Boolean = false,
+    /** The cases of a sealed type, as JSON. */
+    val cases: List<String> = emptyList(),
 ) {
     /** Whether a parameter with a default has a control: only when its value is known. */
     fun isShown(parameter: IrValueParameter): Boolean =
@@ -161,6 +163,7 @@ internal class StoryControls {
                 cases.keys.toList(),
                 enumClass = name,
                 samples = cases.values.toList(),
+                cases = if (enum) emptyList() else StoryCases(samples).json(owner),
             )
         }
     }

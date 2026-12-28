@@ -34,7 +34,16 @@ internal data class StorybookParameter(
     val nullable: Boolean = false,
     /** Whether it receives content, so any component can be chosen for it. */
     val isSlot: Boolean = false,
+    val cases: List<StorybookCase> = emptyList(),
 ) {
     /** Whether it has a list to choose what stands for it, or nothing. */
     val isChosen: Boolean = isSlot || (type == "sample" && nullable)
 }
+
+/** A case of a sealed type, and the arguments of its constructor that are edited. */
+internal data class StorybookCase(
+    val name: String,
+    val call: String,
+    val fixed: List<String>,
+    val fields: List<StorybookParameter>,
+)
