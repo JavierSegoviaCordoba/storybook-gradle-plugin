@@ -1,0 +1,47 @@
+package com.javiersc.storybook.gradle
+
+import com.javiersc.storybook.gradle.internal.configureStorybookCompilation
+import com.javiersc.storybook.gradle.internal.configureStorybookWeb
+import java.io.File
+import org.gradle.api.Project
+import org.gradle.api.provider.Provider
+import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
+import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerPluginSupportPlugin
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+import org.jetbrains.kotlin.gradle.plugin.SubpluginArtifact
+import org.jetbrains.kotlin.gradle.plugin.SubpluginOption
+
+public class StorybookPlugin : KotlinCompilerPluginSupportPlugin {
+
+    override fun apply(target: Project) {
+        val extension = target.extensions.create("storybook", StorybookExtension::class.java)
+        target.pluginManager.apply("com.github.node-gradle.node")
+        target.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+            configureStorybookCompilation(target, version)
+            configureStorybookWeb(target, extension)
+        }
+    }
+
+    override fun isApplicable(kotlinCompilation: KotlinCompilation<*>): Boolean =
+        kotlinCompilation.platformType == KotlinPlatformType.wasm &&
+            kotlinCompilation.name == KotlinCompilation.MAIN_COMPILATION_NAME
+
+    override fun applyToCompilation(
+        kotlinCompilation: KotlinCompilation<*>
+    ): Provider<List<SubpluginOption>> {
+        val project: Project = kotlinCompilation.target.project
+        val catalog: File = project.layout.buildDirectory.dir("storybook/catalog").get().asFile
+        kotlinCompilation.compileTaskProvider.configure { task ->
+            task.outputs.dir(catalog).withPropertyName("storybookCatalog")
+        }
+        return project.provider { listOf(SubpluginOption("catalog", catalog.absolutePath)) }
+    }
+
+    override fun getCompilerPluginId(): String = "com.javiersc.storybook.compiler"
+
+    override fun getPluginArtifact(): SubpluginArtifact =
+        SubpluginArtifact("com.javiersc.storybook", "storybook-compiler-plugin", version)
+
+    private val version: String
+        get() = javaClass.getResource("/storybook-version.txt")!!.readText().trim()
+}

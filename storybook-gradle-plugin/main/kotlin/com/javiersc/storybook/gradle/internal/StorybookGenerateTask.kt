@@ -1,0 +1,85 @@
+package com.javiersc.storybook.gradle.internal
+
+import groovy.json.JsonSlurper
+import java.io.File
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.Optional
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
+import org.gradle.work.DisableCachingByDefault
+
+/** Writes, from the stories that the compiler read, what paints them and what Storybook reads. */
+@DisableCachingByDefault(because = "It is fast")
+internal abstract class StorybookGenerateTask : DefaultTask() {
+
+    @get:InputDirectory abstract val catalog: DirectoryProperty
+
+    @get:Input @get:Optional abstract val packagePrefix: Property<String>
+
+    @get:OutputDirectory abstract val generated: DirectoryProperty
+
+    @get:OutputDirectory abstract val web: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val stories: List<StorybookStory> = read()
+        check(stories.isNotEmpty()) {
+            "There is nothing to show: put @StoryComponent on a composable of this project."
+        }
+        val generatedFolder: File = generated.get().asFile.apply { deleteRecursively() }
+        generatedFolder.write("kotlin/StorybookPainter.kt", painterKotlin(stories))
+        generatedFolder.write("resources/index.html", PAINTER_HTML)
+        val webFolder: File = web.get().asFile
+        webFolder.resolve("stories").deleteRecursively()
+        webFolder.write("package.json", PACKAGE_JSON)
+        webFolder.write(".storybook/main.js", MAIN_JS)
+        webFolder.write(".storybook/preview.js", PREVIEW_JS)
+        webFolder.write("story.js", STORY_JS)
+        val prefix: String = packagePrefix.orNull ?: stories.commonPackagePrefix()
+        for (story in stories) {
+            webFolder.write("stories/${story.id}.stories.js", storyJs(story, prefix))
+        }
+    }
+
+    private fun read(): List<StorybookStory> =
+        catalog
+            .get()
+            .asFile
+            .listFiles()
+            .orEmpty()
+            .map { JsonSlurper().parse(it, "UTF-8") as Map<*, *> }
+            .filter { File(it.text("source")).exists() }
+            .flatMap { it.maps("stories") }
+            .map { story ->
+                StorybookStory(
+                    packageName = story.text("package"),
+                    function = story.text("function"),
+                    group = story.text("group"),
+                    name = story.text("name"),
+                    parameters =
+                        story.maps("parameters").map { parameter ->
+                            StorybookParameter(
+                                name = parameter.text("name"),
+                                type = parameter.text("type"),
+                                value = parameter.text("value"),
+                                enumClass = parameter.text("enum"),
+                                options = (parameter["options"] as List<*>).map { "$it" },
+                            )
+                        },
+                )
+            }
+            .sortedBy { it.id }
+
+    private fun Map<*, *>.text(key: String): String = get(key) as String
+
+    private fun Map<*, *>.maps(key: String): List<Map<*, *>> =
+        (get(key) as List<*>).map { it as Map<*, *> }
+
+    private fun File.write(path: String, content: String) {
+        resolve(path).apply { parentFile.mkdirs() }.writeText(content)
+    }
+}

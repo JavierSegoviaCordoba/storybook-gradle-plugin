@@ -1,0 +1,48 @@
+package com.javiersc.storybook.gradle.internal
+
+internal const val PAINTER_HTML: String =
+    """<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }</style>
+  <script src="storybook.js" defer></script>
+</head>
+<body></body>
+</html>
+"""
+
+/** The wasm app that draws one story with the values that Storybook sends to it. */
+internal fun painterKotlin(stories: List<StorybookStory>): String = buildString {
+    appendLine(PAINTER_HEADER)
+    appendLine("@Composable")
+    appendLine("private fun Story(id: String, values: Map<String, String>) {")
+    appendLine("    when (id) {")
+    for (story in stories) {
+        appendLine("        \"${story.id}\" ->")
+        appendLine("            ${story.packageName}.${story.function}(")
+        for (parameter in story.parameters) {
+            appendLine("                ${parameter.name} = ${parameter.argument()},")
+        }
+        appendLine("            )")
+    }
+    appendLine("    }")
+    appendLine("}")
+}
+
+private fun StorybookParameter.argument(): String {
+    val read = "values[\"$name\"]"
+    val fallback: String = value.kotlinText()
+    return when (type) {
+        "string" -> "$read ?: $fallback"
+        "boolean" -> "($read ?: $fallback).toBoolean()"
+        "int" -> "($read ?: $fallback).toIntOrNull() ?: 0"
+        "float" -> "($read ?: $fallback).toFloatOrNull() ?: 0f"
+        "double" -> "($read ?: $fallback).toDoubleOrNull() ?: 0.0"
+        "enum" -> "$enumClass.valueOf($read ?: $fallback)"
+        else -> "{ tell(\"action:$name\") }"
+    }
+}
+
+private fun String.kotlinText(): String =
+    "\"" + replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$") + "\""
