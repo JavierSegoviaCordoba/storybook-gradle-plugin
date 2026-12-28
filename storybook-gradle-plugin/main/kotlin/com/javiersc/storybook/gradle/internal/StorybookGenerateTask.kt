@@ -3,10 +3,12 @@ package com.javiersc.storybook.gradle.internal
 import groovy.json.JsonSlurper
 import java.io.File
 import org.gradle.api.DefaultTask
+import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
@@ -21,6 +23,11 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val catalog: DirectoryProperty
+
+    /** The catalogs of the other modules whose code counts too. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val usages: ConfigurableFileCollection
 
     @get:Input @get:Optional abstract val packagePrefix: Property<String>
 
@@ -86,19 +93,24 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
             ".storybook/components.js",
             componentsJs(stories, prefix) + assetsJs(assets),
         )
+        webFolder.write(".storybook/uses.js", usesJs(stories, prefix))
+        webFolder.write(".storybook/order.js", ORDER_JS)
         for (group in groups) {
             webFolder.write("stories/tokens.${group.name}.stories.js", tokensJs(group))
         }
+        val counted: Boolean = stories.any { it.uses > 0 }
         for (story in stories) {
             webFolder.write(
                 "stories/${story.id}.stories.js",
-                storyJs(story, prefix, stories, assets),
+                storyJs(story, prefix, stories, assets, counted),
             )
         }
     }
 
-    private fun read(): List<StorybookStory> =
-        entries()
+    private fun read(): List<StorybookStory> {
+        val uses: Map<String, Int> =
+            storyUses(entries(), usages.files.flatMap { it.listFiles().orEmpty().asList() })
+        return entries()
             .flatMap { entry ->
                 // The offsets of the compiler count every line ending as one character
                 val source: String = File(entry.text("source")).readText().replace("\r\n", "\n")
@@ -113,9 +125,11 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
                     parameters = story.parameters(),
                     isScreen = story["screen"] == true,
                     code = source.substring(story.number("start"), story.number("end")),
+                    uses = uses["${story.text("package")}.${story.text("function")}"] ?: 0,
                 )
             }
             .sortedBy { it.id }
+    }
 
     private fun entries(): List<Map<*, *>> {
         val entries: List<Map<*, *>> =

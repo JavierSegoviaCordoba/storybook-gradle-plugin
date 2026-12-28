@@ -5,6 +5,7 @@ import com.javiersc.storybook.gradle.StorybookExtension
 import java.io.File
 import org.gradle.api.Project
 import org.gradle.api.file.Directory
+import org.gradle.api.file.FileCollection
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Sync
 import org.gradle.api.tasks.TaskProvider
@@ -14,7 +15,11 @@ private const val LINK = "compileStorybookDevelopmentExecutableKotlinWasmJs"
 /** Kotlin puts there what it links, the drawing engine of Compose and the resources. */
 private const val PACKAGE = "wasmJsStorybookStorybookDevelopmentExecutableCompileSync"
 
-internal fun configureStorybookWeb(project: Project, extension: StorybookExtension) {
+internal fun configureStorybookWeb(
+    project: Project,
+    extension: StorybookExtension,
+    usages: FileCollection,
+) {
     val build = project.layout.buildDirectory
     val web = build.dir("storybook/web")
     project.afterEvaluate {
@@ -22,6 +27,7 @@ internal fun configureStorybookWeb(project: Project, extension: StorybookExtensi
             project.tasks.register("storybookGenerate", StorybookGenerateTask::class.java) { task ->
                 task.dependsOn("compileKotlinWasmJs")
                 task.catalog.set(build.dir("storybook/catalog"))
+                task.usages.from(usages)
                 task.packagePrefix.set(extension.packagePrefix)
                 task.generated.set(build.dir("storybook/generated"))
                 task.web.set(web)

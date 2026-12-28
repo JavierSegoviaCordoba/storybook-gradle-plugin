@@ -40,3 +40,16 @@ an official project of Storybook.
 ## License
 
 [Apache License 2.0](LICENSE.txt)
+
+## Order and filters
+
+The top bar has a button `Order`, that lists the components by name or by how many times the code
+calls them, and the filter of the sidebar has the boxes `Used`, `Unused` and `Used 10+ times`. The
+compiler counts the calls of the module. To count those of other modules too, apply the plugin to
+them and add them:
+
+```kotlin
+dependencies {
+    storybookUsage(project(":app"))
+}
+```

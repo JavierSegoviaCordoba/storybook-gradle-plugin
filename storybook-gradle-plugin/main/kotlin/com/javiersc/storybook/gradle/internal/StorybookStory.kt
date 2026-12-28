@@ -9,6 +9,8 @@ internal data class StorybookStory(
     /** The whole function, as written. */
     val code: String,
     val isScreen: Boolean = false,
+    /** How many times the code calls it. */
+    val uses: Int = 0,
 ) {
     val id: String = "$packageName.$function"
 

@@ -19,11 +19,10 @@ internal fun storyJs(
     prefix: String,
     stories: List<StorybookStory>,
     assets: List<StorybookAsset> = emptyList(),
+    counted: Boolean = false,
 ): String {
-    val folder: String = story.folder(prefix)
     val name: String = story.shownName
-    val root: String = if (story.isScreen) "Screens" else "Components"
-    val title: String = listOf(root, folder, name).filter { it.isNotEmpty() }.joinToString("/")
+    val title: String = story.title(prefix)
     val kdoc: Kdoc = kdocOf(story.code)
     val controls: Map<String, Any> = controls(story, kdoc, stories, assets)
     // Storybook orders the rows as the values: what is in a case goes right after its parameter
@@ -63,6 +62,7 @@ internal fun storyJs(
         |
         |export default {
         |  title: ${json(title)},
+        |  tags: ${json(story.tags(counted))},
         |  argTypes: ${json(controls)},
         |  args: ${json(args)},
         |  parameters: {
@@ -75,6 +75,12 @@ internal fun storyJs(
         |export const Story = { name: ${json(name)}, render: paint(${json(story.id)}) };
         |"""
         .trimMargin()
+}
+
+/** Its place in the sidebar. */
+internal fun StorybookStory.title(prefix: String): String {
+    val root: String = if (isScreen) "Screens" else "Components"
+    return listOf(root, folder(prefix), shownName).filter { it.isNotEmpty() }.joinToString("/")
 }
 
 /** Its folder in the sidebar: its group, or else its package. */

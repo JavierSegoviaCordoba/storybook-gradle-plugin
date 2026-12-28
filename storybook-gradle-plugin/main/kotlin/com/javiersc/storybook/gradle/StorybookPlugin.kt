@@ -2,6 +2,7 @@ package com.javiersc.storybook.gradle
 
 import com.github.gradle.node.NodeExtension
 import com.javiersc.storybook.gradle.internal.configureStorybookCompilation
+import com.javiersc.storybook.gradle.internal.configureStorybookUsage
 import com.javiersc.storybook.gradle.internal.configureStorybookWeb
 import java.io.File
 import org.gradle.api.Project
@@ -24,9 +25,10 @@ public class StorybookPlugin : KotlinCompilerPluginSupportPlugin {
             node.download.convention(true)
             node.version.convention(NODE)
         }
+        val usages = configureStorybookUsage(target)
         target.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
             configureStorybookCompilation(target, version)
-            configureStorybookWeb(target, extension)
+            configureStorybookWeb(target, extension, usages)
         }
     }
 
