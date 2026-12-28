@@ -8,20 +8,26 @@ import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.util.hasAnnotation
+import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.name.FqName
 
 /** Writes the stories of each source file, so compiling only some files keeps the others. */
 internal class StoryCatalog(private val catalog: File) : IrGenerationExtension {
 
     override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-        moduleFragment.files.forEach(::write)
+        val providers: Map<FqName, IrSimpleFunction> =
+            moduleFragment.files
+                .flatMap { it.declarations.filterIsInstance<IrSimpleFunction>() }
+                .filter { it.parameters.isEmpty() }
+                .associateBy { it.kotlinFqName }
+        moduleFragment.files.forEach { write(it, providers) }
     }
 
-    private fun write(file: IrFile) {
+    private fun write(file: IrFile, providers: Map<FqName, IrSimpleFunction>) {
         val path: String = file.fileEntry.name
         val errors: MutableList<String> = mutableListOf()
         val packageName: String = file.packageFqName.asString()
-        val reader = StoryReader()
+        val reader = StoryReader(providers)
         val report: Report = { message -> errors += "$path: $message" }
         val functions: List<IrSimpleFunction> =
             file.declarations.filterIsInstance<IrSimpleFunction>()
@@ -29,7 +35,9 @@ internal class StoryCatalog(private val catalog: File) : IrGenerationExtension {
             it.hasAnnotation(annotation)
         }
         val stories: List<String> =
-            annotated(StoryIds.component).mapNotNull { reader.read(packageName, it, report) }
+            (annotated(StoryIds.component) + annotated(StoryIds.screen)).mapNotNull {
+                reader.read(packageName, it, report)
+            }
         val themes: List<String> =
             annotated(StoryIds.theme).mapNotNull { reader.readTheme(packageName, it, report) }
         val entry = File(catalog, "${path.sha1()}.json")

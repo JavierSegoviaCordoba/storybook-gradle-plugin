@@ -7,11 +7,11 @@ package com.javiersc.storybook.gradle.internal
 internal val POPOVER_JS: String =
     """
     import React, { useEffect, useState } from 'react';
-    import { useArgs, useChannel, useParameter } from 'storybook/manager-api';
+    import { useArgs, useChannel, useGlobals, useParameter } from 'storybook/manager-api';
     import { useTheme } from 'storybook/theming';
     import { COMPONENTS } from './components.js';
     import { Parameters } from './parameters.js';
-    import { Picker, Preview, choose } from './picker.js';
+    import { Picker, Preview, choose, valuesOf } from './picker.js';
 
     const h = React.createElement;
     const line = '1px solid rgba(128, 128, 128, 0.25)';
@@ -46,6 +46,7 @@ internal val POPOVER_JS: String =
       const theme = useTheme();
       const slots = useParameter('slots', []);
       const [args, updateArgs] = useArgs();
+      const [globals] = useGlobals();
       const [open, setOpen] = useState();
       const [over, setOver] = useState();
       useChannel({
@@ -86,7 +87,11 @@ internal val POPOVER_JS: String =
           h('div', { style: { padding: '8px 12px', opacity: 0.7 } },
             `${'$'}{open.path} · ${'$'}{(over ?? component)?.name ?? ''}`),
           h('div', { style: { height: 200, flexShrink: 0, borderBottom: line } },
-            h(Preview, { component: over ?? component })),
+            h(Preview, {
+              component: over ?? component,
+              values: !over || over.key === chosen
+                ? { ...globals, ...valuesOf(args, open.path) } : globals,
+            })),
           h('div', { style: { flex: 1, overflow: 'auto' } },
             h(Parameters, { component: chosen, path: open.path, args, updateArgs })))));
     };

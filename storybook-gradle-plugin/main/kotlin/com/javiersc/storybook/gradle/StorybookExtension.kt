@@ -11,6 +11,20 @@ public abstract class StorybookExtension {
     /** A page of documentation per component, that Storybook writes by itself. On by default. */
     public abstract val docs: Property<Boolean>
 
+    /** The functions with `@StoryComponent`. On by default. */
+    public abstract val components: Property<Boolean>
+
+    /** The functions with `@StoryScreen`. Off by default. */
+    public abstract val screens: Property<Boolean>
+
+    public fun components(enabled: Boolean) {
+        components.set(enabled)
+    }
+
+    public fun screens(enabled: Boolean) {
+        screens.set(enabled)
+    }
+
     public fun docs(enabled: Boolean) {
         docs.set(enabled)
     }

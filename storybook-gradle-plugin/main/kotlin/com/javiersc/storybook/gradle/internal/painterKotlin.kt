@@ -16,6 +16,9 @@ internal fun painterHtml(module: String): String =
 internal fun painterKotlin(stories: List<StorybookStory>, theme: StorybookTheme?): String =
     buildString {
         appendLine(PAINTER_HEADER)
+        // A screen fills the canvas
+        val screens: String = stories.filter { it.isScreen }.joinToString { "\"${it.id}\"" }
+        appendLine("private val screens: Set<String> = setOf<String>($screens)")
         appendLine("@Composable")
         appendLine(
             "private fun Themed(values: Map<String, String>, content: @Composable () -> Unit) {"

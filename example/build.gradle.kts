@@ -14,6 +14,7 @@ repositories {
 
 storybook { //
     docs(false)
+    screens(true)
 }
 
 kotlin {

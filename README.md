@@ -20,6 +20,8 @@ fun TravelCard(
 ```kotlin
 storybook {
     docs(false) // without the page of documentation of each component, on by default
+    components(false) // without the @StoryComponent, on by default
+    screens(true) // with the @StoryScreen, off by default
 }
 ```
 
@@ -28,7 +30,9 @@ newer.
 
 It is being built and isn't published yet: [`example`](example) uses it from the sources. It shows
 parameters that are `String`, `Boolean`, `Int`, `Float`, `Double`, enums, callbacks, `@Composable`
-slots and `ImageVector`; any other one needs a default value, that it keeps. `@StoryTheme` on a
+slots and `ImageVector`; any other one needs a default value, that it keeps. A content can be chosen among
+your components, clicking its empty slot. `@StoryScreen` shows a whole screen, and
+`@StoryValue(from = "function")` takes the value from a function of its package. `@StoryTheme` on a
 composable with a `content` puts it around every story, and its other parameters in the top bar. It isn't
 an official project of Storybook.
 

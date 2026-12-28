@@ -6,8 +6,8 @@ package com.javiersc.storybook
  *
  * @param value the value as text, as `"Porto"`, `"42"`, `"true"` or `"Paid"` of an enum. It is
  *   checked against the type of the parameter when it compiles.
- * @param from the name of a function without parameters that gives it, for what a text can't say,
- *   as a painter or a composable.
+ * @param from the name of a function without parameters of the same package that gives it, for what
+ *   a text can't say, as a painter; for a content, a composable that draws it.
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.BINARY)

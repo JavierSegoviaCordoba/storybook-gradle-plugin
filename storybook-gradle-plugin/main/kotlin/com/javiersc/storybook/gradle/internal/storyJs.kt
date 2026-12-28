@@ -110,10 +110,12 @@ private fun controls(
 private fun chosen(parameter: StorybookParameter, stories: List<StorybookStory>): Map<String, Any> {
     if (!parameter.isChosen) return mapOf("control" to false)
     val components: List<StorybookStory> =
-        if (parameter.isSlot) stories.sortedBy { it.function } else emptyList()
+        if (parameter.isSlot) stories.filterNot { it.isScreen }.sortedBy { it.function }
+        else emptyList()
     val nothing: List<String> = if (parameter.nullable) listOf("-") else emptyList()
     val labels: Map<String, String> =
-        mapOf("" to "(sample)", "-" to "(none)") + components.associate { it.urlKey to it.function }
+        mapOf("" to if (parameter.isSlot) "(placeholder)" else "(sample)", "-" to "(none)") +
+            components.associate { it.urlKey to it.function }
     return mapOf(
         "control" to mapOf("type" to "select", "labels" to labels),
         "options" to listOf("") + nothing + components.map { it.urlKey },

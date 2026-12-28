@@ -15,6 +15,15 @@ class StorybookWritingTest {
     }
 
     @Test
+    fun `a screen is not offered for a slot`() {
+        val screen: StorybookStory = story("com.example").copy(function = "Home", isScreen = true)
+
+        val components: String = componentsJs(listOf(story("com.example"), screen), "com")
+
+        components shouldNotContain "Home"
+    }
+
+    @Test
     fun `each kind of parameter is passed to the component`() {
         val painter: String =
             painterKotlin(

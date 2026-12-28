@@ -42,7 +42,7 @@ internal val PARAMETERS_JS: String =
         const value = args[key] ?? control.value;
         const change = (next) => choose(args, updateArgs, key, next);
         const options = control.type === 'slot'
-          ? [['', '(sample)'], ...COMPONENTS.map((it) => [it.key, it.name])]
+          ? [['', '(placeholder)'], ...COMPONENTS.map((it) => [it.key, it.name])]
           : control.options;
         return h('div', { key },
           h('label', { style: { display: 'flex', gap: 8, padding: 4, alignItems: 'center' } },

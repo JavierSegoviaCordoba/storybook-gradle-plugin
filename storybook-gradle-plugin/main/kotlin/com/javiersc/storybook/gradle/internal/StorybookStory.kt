@@ -8,6 +8,7 @@ internal data class StorybookStory(
     val parameters: List<StorybookParameter>,
     /** The whole function, as written. */
     val code: String,
+    val isScreen: Boolean = false,
 ) {
     val id: String = "$packageName.$function"
 

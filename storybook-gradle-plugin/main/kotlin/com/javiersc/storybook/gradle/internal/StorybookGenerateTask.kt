@@ -26,6 +26,10 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
 
     @get:Input abstract val docs: Property<Boolean>
 
+    @get:Input abstract val components: Property<Boolean>
+
+    @get:Input abstract val screens: Property<Boolean>
+
     @get:Input abstract val module: Property<String>
 
     /** Where Kotlin puts what it links, that Vite packs. */
@@ -37,9 +41,11 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
 
     @TaskAction
     fun generate() {
-        val stories: List<StorybookStory> = read()
+        val stories: List<StorybookStory> =
+            read().filter { if (it.isScreen) screens.get() else components.get() }
         check(stories.isNotEmpty()) {
-            "There is nothing to show: put @StoryComponent on a composable of this project."
+            "There is nothing to show: put @StoryComponent on a composable of this project, or " +
+                "@StoryScreen with `storybook { screens(true) }`."
         }
         val theme: StorybookTheme? = theme()
         val generatedFolder: File = generated.get().asFile.apply { deleteRecursively() }
@@ -78,6 +84,7 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
                     group = story.text("group"),
                     name = story.text("name"),
                     parameters = story.parameters(),
+                    isScreen = story["screen"] == true,
                     code = source.substring(story.number("start"), story.number("end")),
                 )
             }

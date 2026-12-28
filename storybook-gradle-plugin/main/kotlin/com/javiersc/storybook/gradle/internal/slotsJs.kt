@@ -5,15 +5,18 @@ import groovy.json.JsonOutput
 /** Every component that can stand in a slot, by the folder it has in the sidebar. */
 internal fun componentsJs(stories: List<StorybookStory>, prefix: String): String {
     val components: List<Map<String, Any>> =
-        stories.sortedWith(compareBy({ it.folder(prefix) }, { it.shownName })).map { story ->
-            mapOf(
-                "key" to story.urlKey,
-                "id" to story.id,
-                "name" to story.shownName,
-                "group" to story.folder(prefix),
-                "controls" to story.parameters.mapNotNull(::control),
-            )
-        }
+        stories
+            .filterNot { it.isScreen }
+            .sortedWith(compareBy({ it.folder(prefix) }, { it.shownName }))
+            .map { story ->
+                mapOf(
+                    "key" to story.urlKey,
+                    "id" to story.id,
+                    "name" to story.shownName,
+                    "group" to story.folder(prefix),
+                    "controls" to story.parameters.mapNotNull(::control),
+                )
+            }
     return "export const COMPONENTS = ${JsonOutput.toJson(components)};\n"
 }
 

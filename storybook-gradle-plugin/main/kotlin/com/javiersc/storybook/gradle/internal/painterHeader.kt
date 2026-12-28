@@ -196,7 +196,7 @@ internal val PAINTER_HEADER: String =
             // The canvas fills the area, so this is the room of the `padded` layout of Storybook,
             // and what comes out of a component, as its shadow, is still drawn
             Themed(values) {
-                Box(Modifier.backdrop(values).padding(16.dp)) {
+                Box(Modifier.backdrop(values).padding(if (id in screens) 0.dp else 16.dp)) {
                     CompositionLocalProvider(LocalValues provides values) { Story(id, values) }
                 }
             }
