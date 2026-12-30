@@ -39,6 +39,12 @@ an official project of Storybook.
 
 The [skill](skills/storybook/SKILL.md) tells a coding agent how to use it.
 
+## The address of a story
+
+`@StoryComponent(id = "trip-card")` is at `?path=/story/trip-card--story`, whatever its folder and its
+name are, so other tools can link to it. Without an `id`, Storybook makes it of both. It has lowercase
+letters and digits, with a `-` between them, and no other story has the same one.
+
 ## Order and filters
 
 The top bar has a button `Order`, that lists the components by name or by how many times the code

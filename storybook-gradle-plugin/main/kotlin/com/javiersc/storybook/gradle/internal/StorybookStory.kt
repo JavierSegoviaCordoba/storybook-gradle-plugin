@@ -13,6 +13,8 @@ internal data class StorybookStory(
     val uses: Int = 0,
     /** By parameter, the icons or images that the code passes to it, and how many times. */
     val assetUses: Map<String, Map<String, Int>> = emptyMap(),
+    /** Its id in the address of Storybook, empty when Storybook makes it of its place. */
+    val address: String = "",
 ) {
     val id: String = "$packageName.$function"
 

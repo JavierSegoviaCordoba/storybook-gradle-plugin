@@ -23,6 +23,7 @@ internal fun storyJs(
 ): String {
     val name: String = story.shownName
     val title: String = story.title(prefix)
+    val id: String = if (story.address.isEmpty()) "" else "\n  id: '${story.address}',"
     val kdoc: Kdoc = kdocOf(story.code)
     val controls: Map<String, Any> = controls(story, kdoc, stories, assets)
     // Storybook orders the rows as the values: what is in a case goes right after its parameter
@@ -66,7 +67,7 @@ internal fun storyJs(
         |import { code, paint } from '../story.js';
         |
         |export default {
-        |  title: ${json(title)},
+        |  title: ${json(title)},$id
         |  tags: ${json(story.tags(counted))},
         |  argTypes: ${json(controls)},
         |  args: ${json(args)},

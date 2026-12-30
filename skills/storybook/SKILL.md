@@ -34,6 +34,8 @@ fun TravelCard(
 
 - `@StoryScreen` for a whole screen, with `storybook { screens(true) }`.
 - `@StoryTheme` on a composable with a `content` parameter wraps every story.
+- `id = "trip-card"` in `@StoryComponent` and `@StoryScreen` gives the story an address that doesn't
+  change, `?path=/story/trip-card--story`, for the links of other tools.
 - The KDoc is the documentation of the component.
 
 ## When it doesn't appear

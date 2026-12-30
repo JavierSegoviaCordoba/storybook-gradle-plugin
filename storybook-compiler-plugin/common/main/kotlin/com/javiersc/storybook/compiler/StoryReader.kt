@@ -37,6 +37,7 @@ internal class StoryReader(
         } else {
             """{"package":${packageName.json()},"function":${name.json()},""" +
                 """"group":${argument("group").json()},"name":${argument("name").json()},""" +
+                """"address":${argument("id").json()},""" +
                 """"public":${function.visibility == DescriptorVisibilities.PUBLIC},""" +
                 """"parameters":[${written.joinToString(",")}],""" +
                 """"screen":${screen != null},""" +

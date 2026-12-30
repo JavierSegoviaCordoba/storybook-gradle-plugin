@@ -59,6 +59,7 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
             "There is nothing to show: put @StoryComponent on a composable of this project, or " +
                 "@StoryScreen with `storybook { screens(true) }`."
         }
+        checkAddresses(stories)
         val theme: StorybookTheme? = theme()
         val assets: List<StorybookAsset> =
             entries()
@@ -130,6 +131,7 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
                     function = story.text("function"),
                     group = story.text("group"),
                     name = story.text("name"),
+                    address = story.text("address"),
                     parameters = parameters,
                     isScreen = story["screen"] == true,
                     code = source.substring(story.number("start"), story.number("end")),
