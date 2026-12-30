@@ -43,8 +43,10 @@ internal class StoryCatalog(private val catalog: File) : IrGenerationExtension {
         val assets: List<String> = storyAssets(file)
         val tokens: List<String> = storyTokens(file)
         val uses: List<String> = storyUses(file)
+        val assetUses: List<String> = storyAssetUses(file)
         val entry = File(catalog, "${path.sha1()}.json")
-        if (listOf(stories, themes, errors, assets, tokens, uses).all { it.isEmpty() }) {
+        val found = listOf(stories, themes, errors, assets, tokens, uses, assetUses)
+        if (found.all { it.isEmpty() }) {
             entry.delete()
             return
         }
@@ -55,6 +57,7 @@ internal class StoryCatalog(private val catalog: File) : IrGenerationExtension {
                 """"assets":[${assets.joinToString(",")}],""" +
                 """"tokens":[${tokens.joinToString(",")}],""" +
                 """"uses":{${uses.joinToString(",")}},""" +
+                """"assetUses":{${assetUses.joinToString(",")}},""" +
                 """"errors":[${errors.joinToString(",") { it.json() }}]}"""
         )
     }

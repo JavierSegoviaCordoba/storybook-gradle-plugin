@@ -11,10 +11,12 @@ internal val ICONS_JS: String =
 
     const h = React.createElement;
 
-    export const IconPicker = ({ kind, chosen, nullable, onChoose }) => {
+    export const IconPicker = ({ kind, chosen, nullable, used = {}, onChoose }) => {
       const frame = useRef();
       const [search, setSearch] = useState('');
-      const message = `q=${'$'}{encodeURIComponent(search)}&chosen=${'$'}{encodeURIComponent(chosen)}`;
+      const counted = Object.entries(used).map(([key, times]) => `${'$'}{key}*${'$'}{times}`).join(',');
+      const message = `q=${'$'}{encodeURIComponent(search)}&chosen=${'$'}{encodeURIComponent(chosen)}`
+        + `&used=${'$'}{encodeURIComponent(counted)}`;
       const send = useCallback(
         () => frame.current?.contentWindow?.postMessage(message, location.origin), [message]);
       const choose = useRef(onChoose);
@@ -59,7 +61,7 @@ internal val ICONS_JS: String =
         }));
     };
 
-    export const IconButton = ({ kind, chosen, nullable, onChoose }) => {
+    export const IconButton = ({ kind, chosen, nullable, used, onChoose }) => {
       const [open, setOpen] = useState(false);
       const name = ASSETS.find((it) => it.key === chosen)?.name
         ?? (chosen === '-' ? '(none)' : chosen ? 'uploaded' : '(sample)');
@@ -67,7 +69,7 @@ internal val ICONS_JS: String =
         h('button', { type: 'button', onClick: () => setOpen(!open), style: { width: '100%' } },
           `${'$'}{name} ▾`),
         open && h(IconPicker, {
-          kind, chosen, nullable, onChoose: (key) => { onChoose(key); setOpen(false); },
+          kind, chosen, nullable, used, onChoose: (key) => { onChoose(key); setOpen(false); },
         }));
     };
     """

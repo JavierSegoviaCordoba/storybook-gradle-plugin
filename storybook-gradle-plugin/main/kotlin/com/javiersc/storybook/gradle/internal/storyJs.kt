@@ -55,7 +55,10 @@ internal fun storyJs(
             .filter { it.isSlot || it.type == "icon" || it.type == "image" }
             .map {
                 val asset: String = if (it.isSlot) "" else it.type
-                mapOf("name" to it.name, "nullable" to it.nullable, "asset" to asset)
+                val slot: Map<String, Any> =
+                    mapOf("name" to it.name, "nullable" to it.nullable, "asset" to asset)
+                val used: Map<String, Int>? = story.assetUses[it.name]
+                if (used == null) slot else slot + ("used" to used)
             }
     return """
         |import { code, paint } from '../story.js';

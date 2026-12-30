@@ -113,6 +113,8 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
     private fun read(): List<StorybookStory> {
         val uses: Map<String, Int> =
             storyUses(catalogs(listOf(catalog.get().asFile)), jsonFiles(usages.files))
+        val assetUses: Map<String, Map<String, Int>> =
+            storyAssetUses(catalogs(listOf(catalog.get().asFile)), jsonFiles(usages.files))
         return entries()
             .flatMap { entry ->
                 // The offsets of the compiler count every line ending as one character
@@ -120,15 +122,21 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
                 entry.maps("stories").map { story -> story to source }
             }
             .map { (story, source) ->
+                val id = "${story.text("package")}.${story.text("function")}"
+                val parameters: List<StorybookParameter> = story.parameters()
                 StorybookStory(
                     packageName = story.text("package"),
                     function = story.text("function"),
                     group = story.text("group"),
                     name = story.text("name"),
-                    parameters = story.parameters(),
+                    parameters = parameters,
                     isScreen = story["screen"] == true,
                     code = source.substring(story.number("start"), story.number("end")),
-                    uses = uses["${story.text("package")}.${story.text("function")}"] ?: 0,
+                    uses = uses[id] ?: 0,
+                    assetUses =
+                        parameters
+                            .mapNotNull { p -> assetUses["$id#${p.name}"]?.let { p.name to it } }
+                            .toMap(),
                 )
             }
             .sortedBy { it.id }

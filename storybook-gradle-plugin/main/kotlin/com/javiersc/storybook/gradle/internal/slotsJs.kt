@@ -14,7 +14,13 @@ internal fun componentsJs(stories: List<StorybookStory>, prefix: String): String
                     "id" to story.id,
                     "name" to story.shownName,
                     "group" to story.folder(prefix),
-                    "controls" to story.parameters.mapNotNull(::control),
+                    "controls" to
+                        story.parameters.mapNotNull { parameter ->
+                            val used: Map<String, Int>? = story.assetUses[parameter.name]
+                            control(parameter)?.let {
+                                if (used == null) it else it + ("used" to used)
+                            }
+                        },
                 )
             }
     return "export const COMPONENTS = ${JsonOutput.toJson(components)};\n"
@@ -99,6 +105,7 @@ internal val SLOTS_JS: String =
             kind: current.asset,
             chosen: args[current.name] ?? '',
             nullable: current.nullable,
+            used: current.used,
             onChoose: (key) => choose(args, updateArgs, current.name, key),
           }) : h(Picker, {
             chosen: args[current.name] ?? '',

@@ -3,6 +3,7 @@ package com.javiersc.storybook.gradle.internal
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import java.io.File
 import kotlin.test.Test
 
 class StorybookWritingTest {
@@ -30,6 +31,32 @@ class StorybookWritingTest {
         component.tags(counted = true) shouldBe listOf("Unused")
         component.copy(uses = 9).tags(counted = true) shouldBe listOf("Used")
         component.copy(uses = 10).tags(counted = true) shouldBe listOf("Used", "Used 10+ times")
+    }
+
+    @Test
+    fun `the picker is told which icons a parameter receives and how many times`() {
+        val used: Map<String, Int> = mapOf("com-example-Icons-bell" to 2)
+        val component: StorybookStory =
+            story("com.example", parameter("icon", "icon")).copy(assetUses = mapOf("icon" to used))
+
+        storyJs(component, "com", listOf(component)) shouldContain
+            "\"used\":{\"com-example-Icons-bell\":2}"
+        componentsJs(listOf(component), "com") shouldContain
+            "\"used\":{\"com-example-Icons-bell\":2}"
+    }
+
+    @Test
+    fun `the uses of the icons of every catalog add up`() {
+        val source: String = File.createTempFile("Source", ".kt").apply { deleteOnExit() }.path
+        val counted: Map<String, Any> =
+            mapOf(
+                "source" to source,
+                "assetUses" to
+                    mapOf("com.example.Card#icon" to mapOf("com.example.Icons.bell" to 1)),
+            )
+
+        storyAssetUses(listOf(counted, counted), emptyList()) shouldBe
+            mapOf("com.example.Card#icon" to mapOf("com-example-Icons-bell" to 2))
     }
 
     @Test

@@ -45,6 +45,10 @@ The top bar has a button `Order`, that lists the components by name or by how ma
 calls them, and the filter of the sidebar has the boxes `Used`, `Unused` and `Used 10+ times`. The
 compiler counts the calls.
 
+The list of icons and images of a parameter starts with the ones `In use`, that the code passes to
+that parameter of that component, each one with how many times, and then has them `All`. It counts
+the ones read in the argument itself, as `icon = Icons.bell`, not the ones that come in a variable.
+
 ## Several modules
 
 ```kotlin

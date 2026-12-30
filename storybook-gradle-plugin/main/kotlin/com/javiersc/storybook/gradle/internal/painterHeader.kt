@@ -60,6 +60,7 @@ internal val PAINTER_HEADER: String =
     import androidx.compose.ui.unit.dp
     import androidx.compose.ui.unit.Dp
     import androidx.compose.ui.text.TextStyle
+    import androidx.compose.ui.text.font.FontWeight
     import androidx.compose.ui.window.ComposeViewport
     import kotlin.io.encoding.Base64
     import kotlin.js.ExperimentalWasmJsInterop

@@ -11,6 +11,8 @@ internal data class StorybookStory(
     val isScreen: Boolean = false,
     /** How many times the code calls it. */
     val uses: Int = 0,
+    /** By parameter, the icons or images that the code passes to it, and how many times. */
+    val assetUses: Map<String, Map<String, Int>> = emptyMap(),
 ) {
     val id: String = "$packageName.$function"
 
@@ -53,5 +55,9 @@ internal data class StorybookCase(
 /** An icon or an image of the project, that can be chosen for a parameter. */
 internal data class StorybookAsset(val name: String, val call: String, val type: String = "icon") {
     /** Its value in Storybook, whose URL takes no dots. */
-    val key: String = call.replace('.', '-')
+    val key: String = keyOf(call)
+
+    companion object {
+        fun keyOf(call: String): String = call.replace('.', '-')
+    }
 }

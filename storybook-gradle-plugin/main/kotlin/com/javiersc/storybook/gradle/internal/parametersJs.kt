@@ -59,7 +59,8 @@ internal val PARAMETERS_JS: String =
             h('span', { style: { width: 140 } }, label),
             control.type === 'icon' || control.type === 'image'
               ? h(IconButton, {
-                  kind: control.type, chosen: value, nullable: control.nullable, onChoose: change,
+                  kind: control.type, chosen: value, nullable: control.nullable,
+                  used: control.used, onChoose: change,
                 })
               : input({ ...control, options }, value, change)),
           (control.cases?.[value] ?? []).map((field) =>
