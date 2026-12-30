@@ -75,6 +75,7 @@ internal val SLOTS_JS: String =
     import { COMPONENTS } from './components.js';
     import { Parameters } from './parameters.js';
     import { Picker, Preview, choose } from './picker.js';
+    import { Row } from './list.js';
     import { IconPicker } from './icons.js';
 
     const h = React.createElement;
@@ -89,23 +90,20 @@ internal val SLOTS_JS: String =
 
       const current = slots.find((it) => it.name === slot) ?? slots[0];
       return h('div', { style: { display: 'flex', height: '100%' } },
-        h('div', { style: { width: 120, borderRight: line } }, slots.map((it) =>
-          h('button', {
+        h('div', { style: { width: 140, paddingTop: 8, borderRight: line } }, slots.map((it) =>
+          h(Row, {
             key: it.name,
-            type: 'button',
+            label: it.name,
+            selected: it.name === current.name,
             onClick: () => setSlot(it.name),
-            style: {
-              display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', border: 0,
-              cursor: 'pointer', color: 'inherit', background: 'transparent',
-              fontWeight: it.name === current.name ? 700 : 400,
-            },
-          }, it.name))),
+          }))),
         h('div', { style: { width: 260, overflow: 'auto', borderRight: line } },
           current.asset ? h(IconPicker, {
             kind: current.asset,
             chosen: args[current.name] ?? '',
             nullable: current.nullable,
             used: current.used,
+            height: '100%',
             onChoose: (key) => choose(args, updateArgs, current.name, key),
           }) : h(Picker, {
             chosen: args[current.name] ?? '',

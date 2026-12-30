@@ -39,10 +39,9 @@ class StorybookWritingTest {
         val component: StorybookStory =
             story("com.example", parameter("icon", "icon")).copy(assetUses = mapOf("icon" to used))
 
-        storyJs(component, "com", listOf(component)) shouldContain
-            "\"used\":{\"com-example-Icons-bell\":2}"
-        componentsJs(listOf(component), "com") shouldContain
-            "\"used\":{\"com-example-Icons-bell\":2}"
+        val expected = """"used":{"com-example-Icons-bell":2}"""
+        storyJs(component, "com", listOf(component)) shouldContain expected
+        componentsJs(listOf(component), "com") shouldContain expected
     }
 
     @Test

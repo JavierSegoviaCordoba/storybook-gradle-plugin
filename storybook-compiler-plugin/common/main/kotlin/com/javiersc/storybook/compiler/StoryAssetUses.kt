@@ -43,10 +43,10 @@ internal fun storyAssetUses(file: IrFile): List<String> {
 /** The icon or image that this call reads, or null when it is another call. */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 private fun IrCall.assetRead(): String? {
-    val property = symbol.owner.correspondingPropertySymbol?.owner ?: return null
     val type: String? = symbol.owner.returnType.classFqName?.asString()
-    if (type != IMAGE_VECTOR && type != PAINTER) return null
-    return property.fqNameWhenAvailable?.asString()
+    val isAsset: Boolean = type == IMAGE_VECTOR || type == PAINTER
+    val property = symbol.owner.correspondingPropertySymbol?.owner?.takeIf { isAsset }
+    return property?.fqNameWhenAvailable?.asString()
 }
 
 private fun IrElement.visitCalls(visit: (IrCall) -> Unit) {

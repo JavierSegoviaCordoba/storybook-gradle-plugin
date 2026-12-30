@@ -5,6 +5,7 @@ internal val PICKER_JS: String =
     """
     import React, { useCallback, useEffect, useRef, useState } from 'react';
     import { COMPONENTS } from './components.js';
+    import { Row, Search, Section } from './list.js';
 
     const h = React.createElement;
 
@@ -19,30 +20,21 @@ internal val PICKER_JS: String =
       const found = COMPONENTS.filter((it) =>
         `${'$'}{it.group} ${'$'}{it.name}`.toLowerCase().includes(search.toLowerCase()));
       const groups = [...new Set(found.map((it) => it.group))];
-      const row = (key, label, component) => h('button', {
+      const row = (key, label, component) => h(Row, {
         key,
-        type: 'button',
+        label,
+        selected: chosen === key,
         onClick: () => onChoose(key),
-        onMouseEnter: () => onOver(component),
-        style: {
-          display: 'block', width: '100%', textAlign: 'left', padding: '4px 24px', border: 0,
-          cursor: 'pointer', color: 'inherit',
-          background: chosen === key ? 'rgba(2, 156, 253, 0.2)' : 'transparent',
-        },
-      }, label);
+        onOver: () => onOver(component),
+      });
 
-      return h('div', null,
-        h('input', {
-          placeholder: 'Search',
-          value: search,
-          onChange: (event) => setSearch(event.target.value),
-          style: { width: 'calc(100% - 24px)', margin: 12, padding: 6 },
-        }),
-        row('', '(placeholder)'),
-        nullable && row('-', '(none)'),
-        groups.map((group) => h('div', { key: group },
-          h('div', { style: { padding: '8px 12px', fontWeight: 700 } }, group || 'Components'),
-          found.filter((it) => it.group === group).map((it) => row(it.key, it.name, it)))));
+      return h('div', { style: { paddingBottom: 8 } },
+        h(Search, { placeholder: 'Search components', value: search, onChange: setSearch }),
+        row('', 'Placeholder'),
+        nullable && row('-', 'None'),
+        groups.map((group) => h(Section, {
+          key: group, title: group || 'Components', forced: search !== '',
+        }, found.filter((it) => it.group === group).map((it) => row(it.key, it.name, it)))));
     };
 
     // What was set in the slot of `path`, without the path, as its story reads it

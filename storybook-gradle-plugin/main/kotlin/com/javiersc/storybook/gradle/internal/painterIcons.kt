@@ -19,63 +19,40 @@ internal val PAINTER_ICONS: String =
         return images.firstOrNull { it.first == key }?.third?.invoke() ?: samplePicture
     }
 
+    /** Draws every icon or image and gives Storybook their pictures, which it lists. */
     @Composable
-    private fun Assets(kind: String, values: Map<String, String>) {
-        val search: String = values["q"].orEmpty()
-        val all = if (kind == "icons") icons else images
-        val found = all.filter { it.second.contains(search, ignoreCase = true) }
-        // How many times the code passes each one to this parameter, as `key*times,key*times`
-        val used: Map<String, Int> =
-            values["used"].orEmpty().split(",").filter { "*" in it }.associate {
-                it.substringBeforeLast("*") to it.substringAfterLast("*").toInt()
-            }
-        val inUse = found.filter { it.first in used }.sortedByDescending { used.getValue(it.first) }
-        LazyColumn(Modifier.fillMaxSize().background(Color.White)) {
-            if (inUse.isNotEmpty()) {
-                item { Section("In use") }
-                items(inUse) { (key, name, drawn) ->
-                    Asset(kind, key, name, drawn, values, times = used[key])
+    private fun Assets(kind: String) {
+        val side: Float = if (kind == "icons") 48f else 112f
+        val density = LocalDensity.current
+        val pictures: List<String> =
+            (if (kind == "icons") icons else images).map { (assetKey, _, drawn) ->
+                key(assetKey) {
+                    val asset: Any = drawn()
+                    val painter: Painter =
+                        if (asset is ImageVector) rememberVectorPainter(asset) else asset as Painter
+                    // An image of the resources has its size only once it is loaded
+                    remember(painter, painter.intrinsicSize) {
+                        assetKey + "*" + painter.png(side, density)
+                    }
                 }
-                item { Section("All") }
             }
-            items(found) { (key, name, drawn) -> Asset(kind, key, name, drawn, values) }
-        }
+        val message: String = "assets:" + pictures.joinToString(" ")
+        LaunchedEffect(message) { tell(message) }
     }
 
-    @Composable
-    private fun Section(title: String) {
-        BasicText(
-            title,
-            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            TextStyle(fontWeight = FontWeight.Bold),
-        )
-    }
-
-    @Composable
-    private fun Asset(
-        kind: String,
-        key: String,
-        name: String,
-        drawn: @Composable () -> Any,
-        values: Map<String, String>,
-        times: Int? = null,
-    ) {
-        val chosen: Color = if (values["chosen"] == key) Color(0x33029CFD) else Color.Transparent
-        Row(
-            Modifier.fillMaxWidth()
-                .background(chosen)
-                .pointerHoverIcon(PointerIcon.Hand)
-                .clickable { tell("asset:" + key) }
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val asset: Any = drawn()
-            val painter: Painter =
-                if (asset is ImageVector) rememberVectorPainter(asset) else asset as Painter
-            Picture(painter, null, Modifier.size(if (kind == "icons") 20.dp else 56.dp))
-            BasicText(name, Modifier.padding(start = 10.dp).weight(1f))
-            if (times != null) BasicText(times.toString(), style = TextStyle(color = Color.Gray))
+    /** Its drawing as a `data:` URL, with [side] as its longest one. */
+    private fun Painter.png(side: Float, density: Density): String {
+        val natural: Size = intrinsicSize
+        val isSized: Boolean = natural.isSpecified && natural.width > 0 && natural.height > 0
+        val size: Size =
+            if (isSized) natural * (side / maxOf(natural.width, natural.height))
+            else Size(side, side)
+        val bitmap = ImageBitmap(maxOf(1, size.width.toInt()), maxOf(1, size.height.toInt()))
+        CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(bitmap), size) {
+            with(this@png) { draw(size) }
         }
+        val png = Image.makeFromBitmap(bitmap.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)
+        return "data:image/png;base64," + Base64.encode(checkNotNull(png).bytes)
     }
     """
         .trimIndent()

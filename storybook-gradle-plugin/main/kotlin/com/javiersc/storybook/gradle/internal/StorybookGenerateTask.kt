@@ -90,6 +90,7 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
         webFolder.write(".storybook/picker.js", PICKER_JS)
         webFolder.write(".storybook/popover.js", POPOVER_JS)
         webFolder.write(".storybook/icons.js", ICONS_JS)
+        webFolder.write(".storybook/list.js", LIST_JS)
         webFolder.write("story.js", STORY_JS)
         val prefix: String = packagePrefix.orNull ?: stories.commonPackagePrefix()
         webFolder.write(

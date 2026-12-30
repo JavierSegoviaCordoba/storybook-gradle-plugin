@@ -30,7 +30,9 @@ internal fun storyJs(
         for (parameter in story.parameters) {
             val type: String = parameter.type
             if (type != "action" && (type != "sample" || parameter.isChosen)) {
-                put(parameter.name, parameter.typedValue())
+                // It starts with the icon or image that the code passes to it the most
+                val used: String? = story.assetUses[parameter.name]?.maxByOrNull { it.value }?.key
+                put(parameter.name, used ?: parameter.typedValue())
             }
             for (edited in parameter.edited()) put(edited.key, edited.field.typedValue())
         }
@@ -121,7 +123,8 @@ private fun controls(
     assets: List<StorybookAsset>,
 ): Map<String, Any> = buildMap {
     for (parameter in story.parameters) {
-        val control: Map<String, Any> = control(parameter, stories, assets)
+        val used: Map<String, Int> = story.assetUses[parameter.name].orEmpty()
+        val control: Map<String, Any> = control(parameter, stories, assets, used)
         val description: String? = kdoc.parameters[parameter.name]
         put(
             parameter.name,
@@ -143,6 +146,7 @@ private fun control(
     parameter: StorybookParameter,
     stories: List<StorybookStory>,
     assets: List<StorybookAsset>,
+    used: Map<String, Int> = emptyMap(),
 ): Map<String, Any> =
     when (parameter.type) {
         "string",
@@ -152,22 +156,32 @@ private fun control(
         "sealed" -> mapOf("control" to "select", "options" to parameter.options)
         "action" -> mapOf("control" to false)
         "icon",
-        "image" -> assetList(parameter, assets.filter { it.type == parameter.type })
+        "image" -> assetList(parameter, assets.filter { it.type == parameter.type }, used)
         "sample" -> chosen(parameter, stories)
         else -> mapOf("control" to "number")
     }
 
-/** The icons or images by name; the panel `Slots` shows them drawn. */
+/**
+ * The icons or images by name, first the ones in use, with how many times; the panel `Slots` shows
+ * them drawn.
+ */
 private fun assetList(
     parameter: StorybookParameter,
     assets: List<StorybookAsset>,
+    used: Map<String, Int>,
 ): Map<String, Any> {
+    // The sort is stable: the ones without uses keep the order of their names
+    val ordered: List<StorybookAsset> = assets.sortedByDescending { used[it.key] ?: 0 }
     val nothing: List<String> = if (parameter.nullable) listOf("-") else emptyList()
     val labels: Map<String, String> =
-        mapOf("" to "(sample)", "-" to "(none)") + assets.associate { it.key to it.name }
+        mapOf("" to "(sample)", "-" to "(none)") +
+            ordered.associate { asset ->
+                val times: Int? = used[asset.key]
+                asset.key to if (times == null) asset.name else "${asset.name} · $times in use"
+            }
     return mapOf(
         "control" to mapOf("type" to "select", "labels" to labels),
-        "options" to listOf("") + nothing + assets.map { it.key },
+        "options" to listOf("") + nothing + ordered.map { it.key },
     )
 }
 
