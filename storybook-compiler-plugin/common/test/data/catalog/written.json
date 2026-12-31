@@ -1,0 +1,144 @@
+{
+  "source": "Switch.kt",
+  "stories": [
+    {
+      "package": "com.example",
+      "function": "Switch",
+      "kotlin": "com.example.Switch",
+      "public": true,
+      "group": "",
+      "name": "",
+      "address": "",
+      "parameters": [
+        {
+          "name": "checked",
+          "kotlin": "checked",
+          "type": "boolean",
+          "value": "true",
+          "enum": "",
+          "arguments": 0,
+          "changes": "",
+          "nullable": false,
+          "slot": false,
+          "options": [],
+          "written": [],
+          "cases": [],
+          "sample": ""
+        },
+        {
+          "name": "label",
+          "kotlin": "label",
+          "type": "string",
+          "value": "Line 1\u000aLine \"2\" of $5",
+          "enum": "",
+          "arguments": 0,
+          "changes": "",
+          "nullable": false,
+          "slot": false,
+          "options": [],
+          "written": [],
+          "cases": [],
+          "sample": ""
+        },
+        {
+          "name": "onCheckedChange",
+          "kotlin": "onCheckedChange",
+          "type": "action",
+          "value": "",
+          "enum": "",
+          "arguments": 1,
+          "changes": "checked",
+          "nullable": false,
+          "slot": false,
+          "options": [],
+          "written": [],
+          "cases": [],
+          "sample": ""
+        },
+        {
+          "name": "onLabelChange",
+          "kotlin": "onLabelChange",
+          "type": "action",
+          "value": "",
+          "enum": "",
+          "arguments": 1,
+          "changes": "",
+          "nullable": false,
+          "slot": false,
+          "options": [],
+          "written": [],
+          "cases": [],
+          "sample": ""
+        }
+      ],
+      "screen": false,
+      "code": "/**\u000a * A switch that is fun to use.\u000a *\u000a * @param checked whether it is on\u000a */\u000a// A comment that is not of the documentation\u000a@StoryComponent\u000a@Composable\u000afun Switch(\u000a    checked: Boolean = true,\u000a    label: String = \"Line 1\\nLine \\\"2\\\" of \\$5\",\u000a    onCheckedChange: (Boolean) -> Unit,\u000a    onLabelChange: (Int) -> Unit,\u000a) = Unit",
+      "kdoc": {
+        "description": "A switch that is fun to use.",
+        "parameters": {
+          "checked": "whether it is on"
+        }
+      }
+    },
+    {
+      "package": "com.example",
+      "function": "in",
+      "kotlin": "com.example.`in`",
+      "public": true,
+      "group": "",
+      "name": "",
+      "address": "",
+      "parameters": [
+        {
+          "name": "class",
+          "kotlin": "`class`",
+          "type": "string",
+          "value": "class",
+          "enum": "",
+          "arguments": 0,
+          "changes": "",
+          "nullable": false,
+          "slot": false,
+          "options": [],
+          "written": [],
+          "cases": [],
+          "sample": ""
+        },
+        {
+          "name": "sizes",
+          "kotlin": "sizes",
+          "type": "enum",
+          "value": "Very big",
+          "enum": "com.example.`Odd name`",
+          "arguments": 0,
+          "changes": "",
+          "nullable": false,
+          "slot": false,
+          "options": [
+            "Very big",
+            "Small"
+          ],
+          "written": [
+            "`Odd name`.`Very big`",
+            "`Odd name`.Small"
+          ],
+          "cases": [],
+          "sample": ""
+        }
+      ],
+      "screen": false,
+      "code": "@StoryComponent\u000a@Composable\u000afun `in`(`class`: String, sizes: `Odd name`) = Unit",
+      "kdoc": {
+        "description": "",
+        "parameters": {}
+      }
+    }
+  ],
+  "themes": [],
+  "assets": [],
+  "tokens": [],
+  "errors": [],
+  "uses": {},
+  "assetUses": {},
+  "sealed": {}
+}

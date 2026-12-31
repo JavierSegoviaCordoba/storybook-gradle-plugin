@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+    #error {
+      position: fixed; inset: 0; margin: 0; padding: 16px; overflow: auto; white-space: pre-wrap;
+      background: #fff; color: #b91c1c; font: 13px/1.5 monospace;
+    }
+  </style>
+  <script>
+    // What fails here would be an empty canvas: it is shown in its place, and told to Storybook
+    const fail = (error) => {
+      const message = String(error?.message ?? error);
+      const shown = document.getElementById('error') ?? document.createElement('pre');
+      shown.id = 'error';
+      shown.setAttribute('role', 'alert');
+      shown.textContent = `This can't be drawn: ${message}\n\n${error?.stack ?? ''}`;
+      document.body.append(shown);
+      window.parent.postMessage({ type: 'error', message }, location.origin);
+    };
+    // Without an error it is only a warning of the browser
+    window.addEventListener('error', (event) => event.error && fail(event.error));
+    window.addEventListener('unhandledrejection', (event) => fail(event.reason));
+  </script>
+  <script type="module" src="./{{painter}}" onerror="fail('its code was not loaded')"></script>
+</head>
+<body></body>
+</html>

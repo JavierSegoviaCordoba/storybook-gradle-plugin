@@ -1,0 +1,104 @@
+{
+  "source": "Card.kt",
+  "stories": [
+    {
+      "package": "com.example",
+      "function": "Card",
+      "kotlin": "com.example.Card",
+      "public": true,
+      "group": "",
+      "name": "",
+      "address": "",
+      "parameters": [
+        {
+          "name": "guests",
+          "kotlin": "guests",
+          "type": "sample",
+          "value": "",
+          "enum": "",
+          "arguments": 0,
+          "changes": "",
+          "nullable": false,
+          "slot": false,
+          "options": [],
+          "written": [],
+          "cases": [],
+          "sample": "com.example.sampleGuests()"
+        },
+        {
+          "name": "status",
+          "kotlin": "status",
+          "type": "sealed",
+          "value": "Paid",
+          "enum": "com.example.Status",
+          "arguments": 0,
+          "changes": "",
+          "nullable": false,
+          "slot": false,
+          "options": [
+            "Paid"
+          ],
+          "written": [],
+          "cases": [
+            {
+              "name": "Paid",
+              "kotlin": "com.example.Status.Paid",
+              "written": "Status.Paid",
+              "sample": "com.example.Status.Paid()",
+              "public": true,
+              "fixed": [],
+              "fields": []
+            }
+          ],
+          "sample": ""
+        }
+      ],
+      "screen": false,
+      "code": "@StoryComponent\u000a@Composable\u000afun Card(@StoryValue(from = \"sampleGuests\") guests: Guests, status: Status) = Unit",
+      "kdoc": {
+        "description": "",
+        "parameters": {}
+      }
+    }
+  ],
+  "themes": [],
+  "assets": [],
+  "tokens": [],
+  "errors": [],
+  "uses": {},
+  "assetUses": {},
+  "sealed": {}
+}
+{
+  "source": "Guests.kt",
+  "stories": [],
+  "themes": [],
+  "assets": [],
+  "tokens": [],
+  "errors": [],
+  "uses": {},
+  "assetUses": {},
+  "sealed": {
+    "com.example.Status": [
+      {
+        "name": "Paid",
+        "kotlin": "com.example.Status.Paid",
+        "written": "Status.Paid",
+        "sample": "com.example.Status.Paid()",
+        "public": true,
+        "fixed": [],
+        "fields": [
+          {
+            "name": "amount",
+            "kotlin": "amount",
+            "type": "int",
+            "value": "3",
+            "enum": "",
+            "options": [],
+            "written": []
+          }
+        ]
+      }
+    ]
+  }
+}

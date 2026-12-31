@@ -1,42 +1,71 @@
 package com.javiersc.storybook.compiler
 
 import org.jetbrains.kotlin.descriptors.ClassKind
+import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.declarations.IrClass
+import org.jetbrains.kotlin.ir.declarations.IrDeclaration
+import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.getClass
-import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.primaryConstructor
+import org.jetbrains.kotlin.name.render
+
+/**
+ * The cases of the sealed types of [file], by the type. Only the file that declares a type knows
+ * the defaults of its cases: the others see a compiled class, without them.
+ */
+@OptIn(UnsafeDuringIrConstructionAPI::class)
+internal fun storySealed(file: IrFile): Map<String, String> {
+    fun sealed(declaration: IrDeclaration): List<IrClass> =
+        if (declaration !is IrClass) emptyList()
+        else
+            declaration.declarations.flatMap(::sealed) +
+                listOfNotNull(declaration.takeIf { it.modality == Modality.SEALED })
+    val cases = StoryCases(StorySamples())
+    return file.declarations
+        .flatMap(::sealed)
+        .associate { it.kotlinName to jsonArray(cases.json(it)) }
+        .filterValues { it != "[]" }
+}
 
 /**
  * The cases of a sealed type with what of each one can be edited, as JSON: the arguments of its
- * constructor that are a text, a boolean, a number or an enum.
+ * constructor that are a text, a boolean, a number, an enum, an icon or an image.
  */
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 internal class StoryCases(private val samples: StorySamples) {
 
     fun json(owner: IrClass): List<String> =
-        owner.sealedSubclasses.map { symbol -> case(symbol.owner) }
+        sealedCases(owner).mapNotNull { case ->
+            samples.construct(case.owner)?.let { case(case, it) }
+        }
 
-    private fun case(owner: IrClass): String {
+    private fun case(case: SealedCase, sample: String): String {
+        val owner: IrClass = case.owner
         val constructor = owner.primaryConstructor.takeIf { owner.kind != ClassKind.OBJECT }
         val fields: MutableList<String> = mutableListOf()
         val fixed: MutableList<String> = mutableListOf()
         for (parameter in constructor?.declared.orEmpty()) {
             val field: String? = field(parameter)
-            val name: String = parameter.name.asString()
             if (field != null) {
                 fields += field
             } else if (parameter.defaultValue == null) {
-                samples.of(parameter.type, name)?.let { fixed += "$name = $it" }
+                val value: String? = samples.of(parameter.type, parameter.name.asString())
+                value?.let { fixed += "${parameter.name.render()} = $it" }
             }
         }
-        return """{"name":${owner.name.asString().json()},""" +
-            """"call":${owner.kotlinFqName.asString().json()},""" +
-            """"fixed":[${fixed.joinToString(",") { it.json() }}],""" +
-            """"fields":[${fields.joinToString(",")}]}"""
+        return jsonObject(
+            "name" to case.name.json(),
+            "kotlin" to owner.kotlinName.json(),
+            "written" to owner.shortName.json(),
+            "sample" to sample.json(),
+            "public" to "${owner.isSeenByAll}",
+            "fixed" to jsonArray(fixed.map { it.json() }),
+            "fields" to jsonArray(fields),
+        )
     }
 
     /** The control of [parameter], or null when it is not edited. */
@@ -53,13 +82,18 @@ internal class StoryCases(private val samples: StorySamples) {
                 // What it does by itself is not replaced
                 else -> null
             }
-        // A nullable type has a `?` in its name, and is none of these
-        val known: Boolean = enum != null || type != "enum"
-        return if (!known || value == null) null
-        else
-            """{"name":${name.json()},"type":${type.json()},"value":${value.json()},""" +
-                """"enum":${enum?.kotlinFqName?.asString().orEmpty().json()},""" +
-                """"options":[${options.joinToString(",") { it.json() }}]}"""
+        // Any other type is told as an enum without being one
+        val isKnown: Boolean = enum != null || type != "enum"
+        if (!isKnown || value == null) return null
+        return jsonObject(
+            "name" to name.json(),
+            "kotlin" to parameter.name.render().json(),
+            "type" to type.json(),
+            "value" to value.json(),
+            "enum" to enum?.kotlinName.orEmpty().json(),
+            "options" to jsonArray(options.map { it.json() }),
+            "written" to jsonArray(enum?.let(samples::writtenEntries).orEmpty().map { it.json() }),
+        )
     }
 
     /** The control of the type [id], with what it has without a default. */

@@ -1,7 +1,6 @@
 package com.javiersc.storybook.gradle.internal
 
 import com.javiersc.storybook.gradle.StorybookExtension
-import java.io.File
 import org.gradle.api.Project
 import org.gradle.api.file.Directory
 import org.gradle.api.file.DuplicatesStrategy
@@ -9,120 +8,96 @@ import org.gradle.api.file.FileCollection
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Sync
 import org.gradle.api.tasks.TaskProvider
+import org.jetbrains.kotlin.gradle.targets.js.ir.JsIrBinary
+import org.jetbrains.kotlin.gradle.targets.js.npm.npmProject
 import org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsEnvSpec
-import org.jetbrains.kotlin.gradle.tasks.Kotlin2JsCompile
 
-private const val LINK = "compileStorybookDevelopmentExecutableKotlinWasmJs"
-/** Kotlin puts there what it links, the drawing engine of Compose and the resources. */
-private const val PACKAGE = "wasmJsStorybookStorybookDevelopmentExecutableCompileSync"
-
+/** The tasks of Storybook, each one with a folder of its own inside the one of npm. */
 internal fun configureStorybookWeb(
     project: Project,
-    extension: StorybookExtension,
-    usages: FileCollection,
-    modules: FileCollection,
+    binary: JsIrBinary,
+    install: TaskProvider<StorybookInstallTask>,
 ) {
-    val build = project.layout.buildDirectory
-    val web = build.dir("storybook/web")
-    project.afterEvaluate {
-        val generate =
-            project.tasks.register("storybookGenerate", StorybookGenerateTask::class.java) { task ->
-                task.dependsOn("compileKotlinWasmJs")
-                task.catalog.set(build.dir("storybook/catalog"))
-                task.usages.from(usages)
-                task.modules.from(modules)
-                task.packagePrefix.set(extension.packagePrefix)
-                task.generated.set(build.dir("storybook/generated"))
-                task.web.set(web)
-                task.docs.set(extension.docs.orElse(true))
-                task.components.set(extension.components.orElse(true))
-                task.screens.set(extension.screens.orElse(false))
-                task.tokens.set(extension.tokens.orElse(true))
-                task.module.set(linked(project).flatMap { it.compilerOptions.moduleName })
-                task.linked.set(packaged(project).map { it.invariantSeparatorsPath })
-            }
-        project.tasks
-            .matching {
-                it.name.startsWith("compileStorybookKotlin") ||
-                    it.name == "wasmJsStorybookProcessResources"
-            }
-            .configureEach { it.dependsOn(generate) }
-        val install =
-            registerNpm(project, web, "storybookInstall", "install", "--no-audit", "--no-fund")
-        install.configure { task ->
-            task.dependsOn(generate)
-            task.inputs.file(web.map { it.file("package.json") })
-            task.outputs.file(web.map { it.file("package-lock.json") })
-        }
-        val painter = registerPainter(project, web, install)
-        registerNpm(project, web, "storybookRun", "run", "dev").configure { task ->
-            task.group = STORYBOOK
-            task.description = "Opens Storybook in the browser"
-            task.dependsOn(install, painter)
-        }
-        registerNpm(project, web, "storybookBuild", "run", "build").configure { task ->
-            task.group = STORYBOOK
-            task.description = "Writes Storybook as a static site"
-            task.dependsOn(install, painter)
-        }
+    val painter = registerPainter(project, binary, install)
+    project.registerNpm<StorybookNpmTask>("storybookRun") { task ->
+        task.group = STORYBOOK
+        task.description = "Opens Storybook in the browser"
+        task.arguments.set(listOf("run", "dev"))
+        task.dependsOn(install, painter)
+    }
+    project.registerNpm<StorybookNpmTask>("storybookBuild") { task ->
+        task.group = STORYBOOK
+        task.description = "Writes Storybook as a static site"
+        task.arguments.set(listOf("run", "build"))
+        task.dependsOn(install, painter)
     }
 }
 
-private fun linked(project: Project) = project.tasks.named(LINK, Kotlin2JsCompile::class.java)
-
-/** The folder of the package of the module, whose name is the one Kotlin compiles it with. */
-private fun packaged(project: Project): Provider<File> =
-    linked(project)
-        .flatMap { it.compilerOptions.moduleName }
-        .map { module ->
-            // Without reaching into the root project, as project isolation asks
-            project.isolated.rootProject.projectDirectory
-                .dir("build/wasm/packages/$module/kotlin")
-                .asFile
-        }
+internal fun registerGenerate(
+    project: Project,
+    extension: StorybookExtension,
+    binary: JsIrBinary,
+    usages: FileCollection,
+    modules: FileCollection,
+): TaskProvider<StorybookGenerateTask> =
+    project.tasks.register("storybookGenerate", StorybookGenerateTask::class.java) { task ->
+        val build = project.layout.buildDirectory
+        // It writes the catalog
+        task.dependsOn(binary.target.compilations.named("main").map { it.compileTaskProvider })
+        task.catalog.set(build.dir("storybook/catalog"))
+        task.usages.from(usages)
+        task.modules.from(modules)
+        task.packagePrefix.set(extension.packagePrefix)
+        task.painterKotlin.set(build.dir("storybook/generated/kotlin"))
+        task.painterResources.set(build.dir("storybook/generated/resources"))
+        task.web.set(project.storybookWeb.map { it.dir("source") })
+        task.docs.set(extension.docs.orElse(true))
+        task.components.set(extension.components.orElse(true))
+        task.screens.set(extension.screens.orElse(false))
+        task.tokens.set(extension.tokens.orElse(true))
+        task.linkedFile.set(binary.mainFileName)
+        task.linkedFolder.set(
+            binary.compilation.npmProject.dist.map { it.asFile.invariantSeparatorsPath }
+        )
+    }
 
 /** What the browser loads: Vite packs what Kotlin links, with its libraries of JavaScript. */
 private fun registerPainter(
     project: Project,
-    web: Provider<Directory>,
-    install: TaskProvider<StorybookNpmTask>,
+    binary: JsIrBinary,
+    install: TaskProvider<StorybookInstallTask>,
 ): TaskProvider<StorybookNpmTask> {
     val resources =
         project.tasks.register("storybookResources", Sync::class.java) { task ->
             // The images and fonts of the module and of its libraries, when it uses Compose ones
-            val aggregate = project.tasks.matching { it.name == "wasmJsAggregateResources" }
-            task.dependsOn(aggregate)
-            task.from(
-                project.layout.buildDirectory.dir(
-                    "kotlin-multiplatform-resources/aggregated-resources/wasmJs/composeResources"
-                )
-            )
+            task.dependsOn(composeResourcesTask(project))
+            task.from(composeResources(project))
             // The ones of the modules that are only painted aren't in the list of the above
             task.from(storybookModuleResources(project))
             task.duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-            task.into(web.map { it.dir("public/composeResources") })
+            task.into(project.storybookWeb.map { it.dir("public/composeResources") })
         }
-    val painter = registerNpm(project, web, "storybookPainter", "run", "painter")
-    painter.configure { task ->
-        task.dependsOn(install, resources)
-        task.dependsOn(project.tasks.matching { it.name == PACKAGE })
-        task.dependsOn(":kotlinWasmNpmInstall")
+    return project.registerNpm<StorybookNpmTask>("storybookPainter") { task ->
+        task.arguments.set(listOf("run", "painter"))
+        // Kotlin puts there what it links, the drawing engine of Compose and the resources
+        task.dependsOn(install, resources, binary.linkSyncTask)
+        task.dependsOn(binary.compilation.npmProject.nodeJsRoot.npmInstallTaskProvider)
     }
-    return painter
 }
 
+internal val Project.storybookWeb: Provider<Directory>
+    get() = layout.buildDirectory.dir("storybook/web")
+
 /** A task that runs npm with the Node that Kotlin downloads for Wasm. */
-private fun registerNpm(
-    project: Project,
-    web: Provider<Directory>,
+internal inline fun <reified T : StorybookNpmTask> Project.registerNpm(
     name: String,
-    vararg arguments: String,
-): TaskProvider<StorybookNpmTask> {
-    val node = project.extensions.getByType(WasmNodeJsEnvSpec::class.java)
-    return project.tasks.register(name, StorybookNpmTask::class.java) { task ->
-        task.dependsOn(with(node) { project.nodeJsSetupTaskProvider })
+    crossinline configure: (T) -> Unit = {},
+): TaskProvider<T> {
+    val node = extensions.getByType(WasmNodeJsEnvSpec::class.java)
+    return tasks.register(name, T::class.java) { task ->
+        task.dependsOn(with(node) { nodeJsSetupTaskProvider })
         task.node.set(node.executable)
-        task.arguments.set(arguments.toList())
-        task.directory.fileProvider(web.map { it.asFile })
+        task.directory.set(storybookWeb)
+        configure(task)
     }
 }

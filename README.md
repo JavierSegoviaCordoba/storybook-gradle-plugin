@@ -55,6 +55,10 @@ The list of icons and images of a parameter starts with the ones `In use`, that 
 that parameter of that component, each one with how many times, and then has them `All`. It counts
 the ones read in the argument itself, as `icon = Icons.bell`, not the ones that come in a variable.
 
+The calls are the ones in the code of the web (`wasmJs`) of each module, with what it shares with
+other targets, or in one of its other targets when it has no web. What only another target has, as
+`androidMain` in a module with web, isn't counted.
+
 ## Several modules
 
 ```kotlin

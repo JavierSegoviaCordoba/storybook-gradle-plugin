@@ -10,8 +10,8 @@ import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classifierOrNull
 import org.jetbrains.kotlin.ir.types.getClass
 import org.jetbrains.kotlin.ir.types.isMarkedNullable
-import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.primaryConstructor
+import org.jetbrains.kotlin.name.render
 
 private const val LIST_SIZE = 3
 
@@ -19,17 +19,14 @@ private const val LIST_SIZE = 3
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 internal class StorySamples {
 
-    private fun lambda(type: IrType, body: String): String {
-        val count: Int = type.lambdaParameters
-        val ignored: String = if (count > 1) List(count) { "_" }.joinToString() + " -> " else ""
-        return "{ $ignored$body }"
-    }
+    /** What is being written, as a case may have its own type inside. */
+    private val building: MutableSet<IrClass> = mutableSetOf()
 
     fun of(type: IrType, name: String): String? =
         when {
             type.isFunctionType && type.returnsUnit ->
-                lambda(type, if (type.isComposableType) "Slot(\"$name\")" else "")
-            type.isFunctionType -> type.returned?.let { of(it, name) }?.let { lambda(type, it) }
+                type.lambda(if (type.isComposableType) "Slot(${name.kotlinLiteral()})" else "")
+            type.isFunctionType -> type.returned?.let { of(it, name) }?.let { type.lambda(it) }
             type.isMarkedNullable() -> "null"
             else -> plain(type, name)
         }
@@ -40,23 +37,21 @@ internal class StorySamples {
     fun entries(owner: IrClass): List<String> =
         owner.declarations.filterIsInstance<IrEnumEntry>().map { it.name.asString() }
 
-    /** Each case of a sealed type that can be written, with its Kotlin. */
-    fun sealed(owner: IrClass): Map<String, String> =
-        owner.sealedSubclasses
-            .mapNotNull { symbol ->
-                construct(symbol.owner)?.let { symbol.owner.name.asString() to it }
-            }
-            .toMap()
+    /** The [entries] as the code that imports the enum reads. */
+    fun writtenEntries(owner: IrClass): List<String> =
+        owner.declarations.filterIsInstance<IrEnumEntry>().map {
+            "${owner.shortName}.${it.name.render()}"
+        }
 
     private fun plain(type: IrType, name: String): String? =
         when (type.fqName) {
-            "kotlin.String" -> "\"$name\""
+            "kotlin.String" -> name.kotlinLiteral()
             "kotlin.Boolean" -> "false"
             "kotlin.Int" -> "0"
             "kotlin.Float" -> "0f"
             "kotlin.Double" -> "0.0"
-            "androidx.compose.ui.graphics.vector.ImageVector" -> "sampleIcon"
-            "androidx.compose.ui.graphics.painter.Painter" -> "samplePicture"
+            IMAGE_VECTOR -> "sampleIcon"
+            PAINTER -> "samplePicture"
             "kotlin.collections.List" -> list(type, name)
             else -> type.getClass()?.let(::of)
         }
@@ -68,35 +63,42 @@ internal class StorySamples {
         val generic: Boolean = element.classifierOrNull is IrTypeParameterSymbol
         val items: List<String?> =
             List(LIST_SIZE) { index ->
-                if (generic) "\"$name ${index + 1}\"" else of(element, name)
+                if (generic) "$name ${index + 1}".kotlinLiteral() else of(element, name)
             }
         return if (null in items) null else "listOf(${items.joinToString()})"
     }
 
-    private fun of(owner: IrClass): String? {
-        val name: String = owner.kotlinFqName.asString()
-        return when {
-            owner.kind == ClassKind.ENUM_CLASS -> entries(owner).firstOrNull()?.let { "$name.$it" }
-            owner.modality == Modality.SEALED -> sealed(owner).values.firstOrNull()
-            owner.kind == ClassKind.OBJECT -> name
+    private fun of(owner: IrClass): String? =
+        when {
+            owner.kind == ClassKind.ENUM_CLASS -> firstEntry(owner)
+            // One that every module can write, if there is any
+            owner.modality == Modality.SEALED ->
+                sealedCases(owner)
+                    .sortedByDescending { it.owner.isSeenByAll }
+                    .firstNotNullOfOrNull { construct(it.owner) }
+            owner.kind == ClassKind.OBJECT -> owner.kotlinName
             else -> null
         }
+
+    private fun firstEntry(owner: IrClass): String? {
+        val entry = owner.declarations.filterIsInstance<IrEnumEntry>().firstOrNull()
+        return entry?.let { "${owner.kotlinName}.${it.name.render()}" }
     }
 
-    private fun construct(owner: IrClass): String? {
-        val name: String = owner.kotlinFqName.asString()
-        if (owner.kind == ClassKind.OBJECT) return name
-        val constructor = owner.primaryConstructor
+    /** The Kotlin of [case], or null when something that it needs has no sample. */
+    fun construct(case: IrClass): String? {
+        if (case.kind == ClassKind.OBJECT) return case.kotlinName
+        val constructor = case.primaryConstructor ?: return null
+        if (!building.add(case)) return null
         val arguments: List<String?> =
-            constructor
-                ?.declared
-                .orEmpty()
+            constructor.declared
                 .filter { it.defaultValue == null }
                 .map { parameter ->
-                    val parameterName: String = parameter.name.asString()
-                    of(parameter.type, parameterName)?.let { "$parameterName = $it" }
+                    of(parameter.type, parameter.name.asString())?.let {
+                        "${parameter.name.render()} = $it"
+                    }
                 }
-        return if (constructor == null || null in arguments) null
-        else "$name(${arguments.joinToString()})"
+        building -= case
+        return if (null in arguments) null else "${case.kotlinName}(${arguments.joinToString()})"
     }
 }

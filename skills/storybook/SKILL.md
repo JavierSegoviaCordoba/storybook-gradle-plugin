@@ -38,11 +38,14 @@ fun TravelCard(
   change, `?path=/story/trip-card--story`, for the links of other tools.
 - The KDoc is the documentation of the component.
 
+A component is a function of a file, neither `private` nor inside a class, and no other component
+has its name in the same package: anything else fails when it compiles or generates, saying why.
+
 ## When it doesn't appear
 
 | What happens | Why |
 |---|---|
 | A component of another module is missing | It isn't `public`, or its module has no `wasmJs` target |
 | A parameter has no control | Its type has none: it keeps its default value, or takes `from` |
-| Every component says `Unused` in the filter | Only calls of Kotlin Multiplatform modules count |
+| Every component says `Unused` in the filter | Only calls of Kotlin Multiplatform modules count: the ones in the code of the web, or in one other target when there is no web |
 | The build asks for a value | A parameter without default whose type has no sample |

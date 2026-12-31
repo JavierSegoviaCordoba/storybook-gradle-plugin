@@ -42,201 +42,80 @@ internal abstract class StorybookGenerateTask : DefaultTask() {
 
     @get:Input abstract val tokens: Property<Boolean>
 
-    @get:Input abstract val module: Property<String>
+    /** The file that Kotlin links, which the page of the painter loads. */
+    @get:Input abstract val linkedFile: Property<String>
 
     /** Where Kotlin puts what it links, that Vite packs. */
-    @get:Input abstract val linked: Property<String>
+    @get:Input abstract val linkedFolder: Property<String>
 
-    @get:OutputDirectory abstract val generated: DirectoryProperty
+    /** The Kotlin of the painter. */
+    @get:OutputDirectory abstract val painterKotlin: DirectoryProperty
 
+    /** The page of the painter. */
+    @get:OutputDirectory abstract val painterResources: DirectoryProperty
+
+    /** What Storybook reads. */
     @get:OutputDirectory abstract val web: DirectoryProperty
 
     @TaskAction
     fun generate() {
+        val catalog =
+            StorybookCatalog(
+                local = catalogFiles(listOf(catalog.get().asFile)),
+                modules = catalogFiles(modules.files),
+                counted = catalogFiles(usages.files),
+            )
         val stories: List<StorybookStory> =
-            read().filter { if (it.isScreen) screens.get() else components.get() }
+            catalog.stories.filter { if (it.isScreen) screens.get() else components.get() }
         check(stories.isNotEmpty()) {
             "There is nothing to show: put @StoryComponent on a composable of this project, or " +
                 "@StoryScreen with `storybook { screens(true) }`."
         }
+        checkNames(stories)
         checkAddresses(stories)
-        val theme: StorybookTheme? = theme()
-        val assets: List<StorybookAsset> =
-            entries()
-                .flatMap { it.maps("assets") }
-                .map {
-                    StorybookAsset(
-                        name = it.text("name"),
-                        call = it.text("call"),
-                        type = it.text("type"),
-                    )
-                }
-                .sortedBy { it.name }
-        val groups: List<StorybookTokens> = if (tokens.get()) tokenGroups() else emptyList()
-        val generatedFolder: File = generated.get().asFile.apply { deleteRecursively() }
-        generatedFolder.write(
-            "kotlin/StorybookPainter.kt",
-            painterKotlin(stories, theme, assets, groups),
-        )
-        generatedFolder.write("resources/index.html", painterHtml(module.get()))
-        val webFolder: File = web.get().asFile
-        webFolder.resolve("stories").deleteRecursively()
-        webFolder.write("package.json", PACKAGE_JSON)
-        webFolder.write("painter.vite.js", painterViteJs(linked.get()))
-        webFolder.write(".storybook/main.js", MAIN_JS)
-        webFolder.write(".storybook/preview.js", previewJs(docs.get(), theme))
-        webFolder.write(".storybook/manager.js", MANAGER_JS)
-        webFolder.write(".storybook/slots.js", SLOTS_JS)
-        webFolder.write(".storybook/parameters.js", PARAMETERS_JS)
-        webFolder.write(".storybook/picker.js", PICKER_JS)
-        webFolder.write(".storybook/popover.js", POPOVER_JS)
-        webFolder.write(".storybook/icons.js", ICONS_JS)
-        webFolder.write(".storybook/list.js", LIST_JS)
-        webFolder.write("story.js", STORY_JS)
+        val groups: List<StorybookTokens> = if (tokens.get()) catalog.tokens else emptyList()
+        writePainter(painterKotlin(stories, catalog.theme, catalog.assets, groups))
+        writeWeb(stories, catalog, groups)
+    }
+
+    private fun writePainter(stories: String) {
+        val kotlin: File = painterKotlin.emptied()
+        for (file in PAINTER_FILES) kotlin.write(file, storybookFile("painter/$file"))
+        kotlin.write("Stories.kt", stories)
+        painterResources.emptied().write("index.html", painterHtml(linkedFile.get()))
+    }
+
+    private fun writeWeb(
+        stories: List<StorybookStory>,
+        catalog: StorybookCatalog,
+        groups: List<StorybookTokens>,
+    ) {
+        val folder: File = web.emptied()
+        val assets: List<StorybookAsset> = catalog.assets
         val prefix: String = packagePrefix.orNull ?: stories.commonPackagePrefix()
-        webFolder.write(
+        val isCounted: Boolean = stories.any { it.uses > 0 }
+        for (file in WEB_FILES) folder.write(file, storybookFile("web/$file"))
+        folder.write("painter.vite.js", painterViteJs(linkedFolder.get()))
+        folder.write(".storybook/preview.js", previewJs(docs.get(), catalog.theme))
+        folder.write(
             ".storybook/components.js",
-            componentsJs(stories, prefix) + assetsJs(assets),
+            componentsJs(stories, prefix, assets) + assetsJs(assets),
         )
-        webFolder.write(".storybook/uses.js", usesJs(stories, prefix))
-        webFolder.write(".storybook/order.js", ORDER_JS)
+        folder.write(".storybook/uses.js", usesJs(stories, prefix))
         for (group in groups) {
-            webFolder.write("stories/tokens.${group.name}.stories.js", tokensJs(group))
+            folder.write("stories/tokens.${group.name}.stories.js", tokensJs(group))
         }
-        val counted: Boolean = stories.any { it.uses > 0 }
         for (story in stories) {
-            webFolder.write(
+            folder.write(
                 "stories/${story.id}.stories.js",
-                storyJs(story, prefix, stories, assets, counted),
+                storyJs(story, prefix, stories, assets, isCounted),
             )
         }
     }
 
-    private fun read(): List<StorybookStory> {
-        val uses: Map<String, Int> =
-            storyUses(catalogs(listOf(catalog.get().asFile)), jsonFiles(usages.files))
-        val assetUses: Map<String, Map<String, Int>> =
-            storyAssetUses(catalogs(listOf(catalog.get().asFile)), jsonFiles(usages.files))
-        return entries()
-            .flatMap { entry ->
-                // The offsets of the compiler count every line ending as one character
-                val source: String = File(entry.text("source")).readText().replace("\r\n", "\n")
-                entry.maps("stories").map { story -> story to source }
-            }
-            .map { (story, source) ->
-                val id = "${story.text("package")}.${story.text("function")}"
-                val parameters: List<StorybookParameter> = story.parameters()
-                StorybookStory(
-                    packageName = story.text("package"),
-                    function = story.text("function"),
-                    group = story.text("group"),
-                    name = story.text("name"),
-                    address = story.text("address"),
-                    parameters = parameters,
-                    isScreen = story["screen"] == true,
-                    code = source.substring(story.number("start"), story.number("end")),
-                    uses = uses[id] ?: 0,
-                    assetUses =
-                        parameters
-                            .mapNotNull { p -> assetUses["$id#${p.name}"]?.let { p.name to it } }
-                            .toMap(),
-                )
-            }
-            .sortedBy { it.id }
-    }
-
-    /** The ones of this project, and what the other modules let it call. */
-    private fun entries(): List<Map<*, *>> {
-        val local: List<Map<*, *>> = catalogs(listOf(catalog.get().asFile))
-        val others: List<Map<*, *>> =
-            catalogs(modules.files).map { entry ->
-                entry +
-                    listOf("stories", "themes", "assets").associateWith { key ->
-                        entry.maps(key).filter { it["public"] == true }
-                    }
-            }
-        val entries: List<Map<*, *>> = local + others
-        val errors: List<String> = entries.flatMap { it["errors"] as List<*> }.map { "$it" }
-        check(errors.isEmpty()) { errors.joinToString("\n") }
-        return entries
-    }
-
-    private fun Map<*, *>.parameters(): List<StorybookParameter> =
-        maps("parameters").map { parameter ->
-            StorybookParameter(
-                name = parameter.text("name"),
-                type = parameter.text("type"),
-                value = parameter.text("value"),
-                enumClass = parameter.text("enum"),
-                options = (parameter["options"] as List<*>).map { "$it" },
-                arguments = parameter.number("arguments"),
-                samples = (parameter["samples"] as List<*>).map { "$it" },
-                nullable = parameter["nullable"] == true,
-                isSlot = parameter["slot"] == true,
-                cases = parameter.cases(),
-            )
+    private fun DirectoryProperty.emptied(): File =
+        get().asFile.apply {
+            deleteRecursively()
+            mkdirs()
         }
-
-    private fun Map<*, *>.cases(): List<StorybookCase> =
-        maps("cases").map { case ->
-            StorybookCase(
-                name = case.text("name"),
-                call = case.text("call"),
-                fixed = (case["fixed"] as List<*>).map { "$it" },
-                fields =
-                    case.maps("fields").map { field ->
-                        StorybookParameter(
-                            name = field.text("name"),
-                            type = field.text("type"),
-                            value = field.text("value"),
-                            enumClass = field.text("enum"),
-                            options = (field["options"] as List<*>).map { "$it" },
-                            arguments = 0,
-                            samples = emptyList(),
-                        )
-                    },
-            )
-        }
-
-    private fun tokenGroups(): List<StorybookTokens> =
-        entries()
-            .flatMap { it.maps("tokens") }
-            .map { group ->
-                StorybookTokens(
-                    name = group.text("name"),
-                    tokens =
-                        group.maps("tokens").map { token ->
-                            StorybookToken(name = token.text("name"), read = token.text("read"))
-                        },
-                )
-            }
-            .sortedBy { it.name }
-
-    private fun theme(): StorybookTheme? {
-        val themes: List<StorybookTheme> =
-            entries()
-                .flatMap { it.maps("themes") }
-                .map { theme ->
-                    StorybookTheme(
-                        function = "${theme.text("package")}.${theme.text("function")}",
-                        content = theme.text("content"),
-                        parameters = theme.parameters(),
-                    )
-                }
-        check(themes.size <= 1) {
-            "There can be only one @StoryTheme: ${themes.joinToString { it.function }}."
-        }
-        return themes.singleOrNull()
-    }
-
-    private fun Map<*, *>.text(key: String): String = get(key) as String
-
-    private fun Map<*, *>.number(key: String): Int = (get(key) as Number).toInt()
-
-    private fun Map<*, *>.maps(key: String): List<Map<*, *>> =
-        (get(key) as List<*>).map { it as Map<*, *> }
-
-    private fun File.write(path: String, content: String) {
-        resolve(path).apply { parentFile.mkdirs() }.writeText(content)
-    }
 }

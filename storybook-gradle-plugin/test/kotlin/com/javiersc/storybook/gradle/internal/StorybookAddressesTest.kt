@@ -40,6 +40,20 @@ class StorybookAddressesTest {
             "Each story needs an id of its own: `card` is in com.example.Card and com.example.Tile"
     }
 
+    @Test
+    fun `two functions with the same name are an error that says both`() {
+        val message: String =
+            shouldThrow<IllegalStateException> {
+                    checkNames(listOf(story("Card"), story("Tile"), story("Card"), story("tile")))
+                }
+                .message
+                .orEmpty()
+
+        message shouldContain "com.example.Card and com.example.Card"
+        message shouldContain "com.example.Tile and com.example.tile"
+        shouldNotThrowAny { checkNames(listOf(story("Card"), story("Tile"))) }
+    }
+
     private fun story(function: String, address: String = "") =
         StorybookStory(
             packageName = "com.example",

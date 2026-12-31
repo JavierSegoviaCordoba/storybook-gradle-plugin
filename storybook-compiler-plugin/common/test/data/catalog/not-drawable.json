@@ -1,0 +1,19 @@
+{
+  "source": "Wrong.kt",
+  "stories": [],
+  "themes": [],
+  "assets": [],
+  "tokens": [],
+  "errors": [
+    "'Nested' is inside another declaration, and Storybook only shows functions of the top level. Move it out.",
+    "'Hidden' is private, so Storybook can't call it. Make it internal or public.",
+    "'Received' needs a receiver or a context, that Storybook doesn't have. Put in Storybook a composable that calls it inside what it needs.",
+    "'notComposable' isn't @Composable, so Storybook can't draw it.",
+    "Parameter 'value': there is no function 'missing' without parameters, not private, in its package.",
+    "Storybook can't show the parameter 'value' of 'Unknown' yet: its type is com.example.Scope. Give it a default value.",
+    "The theme 'Theme' needs a last parameter for the content."
+  ],
+  "uses": {},
+  "assetUses": {},
+  "sealed": {}
+}

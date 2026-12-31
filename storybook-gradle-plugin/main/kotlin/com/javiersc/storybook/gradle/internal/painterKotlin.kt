@@ -1,131 +1,84 @@
 package com.javiersc.storybook.gradle.internal
 
-internal fun painterHtml(module: String): String =
-    """<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }</style>
-  <script type="module" src="$module.mjs"></script>
-</head>
-<body></body>
-</html>
-"""
-
-/** The wasm app that draws one story with the values that Storybook sends to it. */
+/** The part of the painter that is of each project, next to the files that always are the same. */
 internal fun painterKotlin(
     stories: List<StorybookStory>,
     theme: StorybookTheme?,
     assets: List<StorybookAsset> = emptyList(),
     groups: List<StorybookTokens> = emptyList(),
 ): String = buildString {
-    appendLine(PAINTER_HEADER)
-    appendLine(PAINTER_ICONS)
-    appendLine(PAINTER_TOKENS)
+    appendLine("package com.javiersc.storybook.painter")
+    appendLine()
+    appendLine("import androidx.compose.runtime.Composable")
+    appendLine("import androidx.compose.ui.graphics.painter.Painter")
+    appendLine("import androidx.compose.ui.graphics.vector.ImageVector")
+    appendLine()
+    appendAssets("icons", "ImageVector", assets.filter { it.type == "icon" })
+    appendAssets("images", "Painter", assets.filter { it.type == "image" })
     // A screen fills the canvas
-    val screens: String = stories.filter { it.isScreen }.joinToString { "\"${it.id}\"" }
-    // Read when they are drawn: they can't be built before the drawing engine is loaded
-    for ((type, kind) in listOf("icon" to "ImageVector", "image" to "Painter")) {
-        val listed: String =
-            assets
-                .filter { it.type == type }
-                .joinToString("") {
-                    """|
-                       |    Triple("${it.key}", "${it.name}", @Composable { ${it.call} }),"""
-                        .trimMargin()
-                }
-        appendLine(
-            "private val ${type}s: List<Triple<String, String, @Composable () -> $kind>> = " +
-                "listOf($listed\n)"
-        )
+    val screens: String = stories.filter { it.isScreen }.joinToString { it.urlKey.kotlinLiteral() }
+    appendLine("internal val screens: Set<String> = setOf<String>($screens)")
+    appendLine()
+    appendTheme(theme)
+    appendStories(stories, groups)
+}
+
+/** Read when they are drawn: they can't be built before the drawing engine is loaded. */
+private fun StringBuilder.appendAssets(name: String, type: String, assets: List<StorybookAsset>) {
+    appendLine("internal val $name: List<Asset<$type>> =")
+    appendLine("    listOf(")
+    for (asset in assets) {
+        val texts = "${asset.key.kotlinLiteral()}, ${asset.name.kotlinLiteral()}"
+        appendLine("        Asset($texts) { ${asset.kotlin} },")
     }
-    appendLine("private val screens: Set<String> = setOf<String>($screens)")
+    appendLine("    )")
+    appendLine()
+}
+
+private fun StringBuilder.appendTheme(theme: StorybookTheme?) {
     appendLine("@Composable")
-    appendLine("private fun Themed(values: Map<String, String>, content: @Composable () -> Unit) {")
+    appendLine(
+        "internal fun Themed(values: Map<String, String>, content: @Composable () -> Unit) {"
+    )
     if (theme == null) {
         appendLine("    content()")
     } else {
         appendLine("    ${theme.function}(")
         for (parameter in theme.parameters) {
-            appendLine(
-                "        ${parameter.name} = ${parameter.argument("theme_${parameter.name}")},"
-            )
+            val argument: String = parameter.argument("theme_${parameter.name}")
+            appendLine("        ${parameter.kotlin} = $argument,")
         }
         appendLine("        ${theme.content} = { content() },")
         appendLine("    )")
     }
     appendLine("}")
+    appendLine()
+}
+
+private fun StringBuilder.appendStories(
+    stories: List<StorybookStory>,
+    groups: List<StorybookTokens>,
+) {
     appendLine("@Composable")
-    appendLine("private fun Story(id: String, values: Map<String, String>) {")
+    appendLine("internal fun Story(id: String, values: Map<String, String>) {")
     appendLine("    when (id) {")
     for (group in groups) {
-        appendLine("        \"${group.id}\" ->")
+        appendLine("        ${group.id.kotlinLiteral()} ->")
         appendLine("            TokenPage(listOf(")
         for (token in group.tokens) {
-            appendLine("                \"${token.name}\" to ${token.read},")
+            appendLine("                ${token.name.kotlinLiteral()} to ${token.read},")
         }
         appendLine("            ))")
     }
     for (story in stories) {
-        appendLine("        \"${story.id}\" ->")
-        appendLine("            ${story.packageName}.${story.function}(")
+        appendLine("        ${story.urlKey.kotlinLiteral()} ->")
+        appendLine("            ${story.kotlin}(")
         for (parameter in story.parameters) {
-            appendLine("                ${parameter.name} = ${parameter.argument()},")
+            appendLine("                ${parameter.kotlin} = ${parameter.argument()},")
         }
         appendLine("            )")
     }
+    appendLine("        else -> error(\"Storybook has no story `\$id`\")")
     appendLine("    }")
     appendLine("}")
 }
-
-private fun StorybookParameter.argument(key: String = name): String {
-    val read = "values[\"$key\"]"
-    val fallback: String = value.kotlinText()
-    return when (type) {
-        "string" -> "$read ?: $fallback"
-        "string?" -> "($read ?: $fallback).ifEmpty { null }"
-        "boolean" -> "($read ?: $fallback).toBoolean()"
-        "int" -> "($read ?: $fallback).toIntOrNull() ?: 0"
-        "float" -> "($read ?: $fallback).toFloatOrNull() ?: 0f"
-        "double" -> "($read ?: $fallback).toDoubleOrNull() ?: 0.0"
-        "enum" -> "$enumClass.valueOf($read ?: $fallback)"
-        "sealed" ->
-            options.indices.drop(1).joinToString(
-                prefix = "when ($read) { ",
-                separator = "",
-                postfix = "else -> ${case(0, key)} }",
-            ) {
-                "${options[it].kotlinText()} -> ${case(it, key)}; "
-            }
-        "icon",
-        "image" -> assetArgument(read)
-        "sample" ->
-            // In parentheses, or the braces of a lambda are read as those of a block
-            if (nullable) "if ($read == \"-\") null else (${samples.single()})"
-            else samples.single()
-        else -> {
-            val received: List<String> = List(arguments) { "a$it" }
-            val declared: String = if (received.isEmpty()) "" else received.joinToString() + " -> "
-            val told = "values.told(${name.kotlinText()})"
-            val passed: String = (listOf(told) + received).joinToString()
-            "{ ${declared}act($passed) }"
-        }
-    }
-}
-
-/** The Kotlin of the option [index] of a sealed type, with what was set in it. */
-private fun StorybookParameter.case(index: Int, key: String): String {
-    val case: StorybookCase? = cases.firstOrNull { it.name == options[index] }
-    if (case == null || case.fields.isEmpty()) return samples[index]
-    val edited: List<String> =
-        case.fields.map { "${it.name} = ${it.argument("$key-${case.name}-${it.name}")}" }
-    return "${case.call}(${(case.fixed + edited).joinToString()})"
-}
-
-private fun StorybookParameter.assetArgument(read: String): String {
-    val chosen = "${if (type == "icon") "icon" else "picture"}($read)"
-    return if (nullable) "if ($read == ${"-".kotlinText()}) null else $chosen" else chosen
-}
-
-private fun String.kotlinText(): String =
-    "\"" + replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$") + "\""

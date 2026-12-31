@@ -2,6 +2,7 @@ package com.javiersc.storybook.gradle.internal
 
 import org.gradle.api.Project
 import org.gradle.api.provider.Provider
+import org.jetbrains.kotlin.gradle.plugin.FilesSubpluginOption
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerPluginSupportPlugin
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
@@ -9,8 +10,10 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinTargetsContainer
 import org.jetbrains.kotlin.gradle.plugin.SubpluginArtifact
 import org.jetbrains.kotlin.gradle.plugin.SubpluginOption
 
-/** Makes the compiler read the stories and the uses in one compilation of the module. */
-/** Public only for the plugin of the aggregator. */
+/**
+ * Makes the compiler read the stories and the uses in one compilation of the module. Public only
+ * for the plugin of the aggregator.
+ */
 public class StorybookCompilerPlugin : KotlinCompilerPluginSupportPlugin {
 
     public override fun apply(target: Project): Unit = Unit
@@ -30,8 +33,10 @@ public class StorybookCompilerPlugin : KotlinCompilerPluginSupportPlugin {
             task.compilerOptions.freeCompilerArgs.add(
                 "-Xcompiler-plugin-order=${getCompilerPluginId()}>$COMPOSE"
             )
+            task.doLast("removeOldStories", RemoveOldStories(catalog))
         }
-        return project.provider { listOf(SubpluginOption("catalog", catalog.absolutePath)) }
+        // The folder is not a part of what is compiled, so it is out of the key of the cache
+        return project.provider { listOf(FilesSubpluginOption("catalog", listOf(catalog))) }
     }
 
     public override fun getCompilerPluginId(): String = "com.javiersc.storybook.compiler"

@@ -1,47 +1,33 @@
 package com.javiersc.storybook.gradle.internal
 
 import groovy.json.JsonOutput
-import groovy.json.JsonSlurper
-import java.io.File
 
-/** The calls of each function, adding those of the catalogs of [others] to the [local] ones. */
-internal fun storyUses(local: List<Map<*, *>>, others: List<File>): Map<String, Int> {
+/** The calls of each function in all the [files]. */
+internal fun storyUses(files: List<CatalogFile>): Map<String, Int> {
     val uses: MutableMap<String, Int> = mutableMapOf()
-    for (entry in local + existing(others)) {
-        for ((function, times) in entry["uses"] as? Map<*, *> ?: continue) {
-            uses.merge(function as String, (times as Number).toInt(), Int::plus)
-        }
+    for (counted in files.map { it.content.entry("uses") }) {
+        for (function in counted.keys) uses.merge(function, counted.number(function), Int::plus)
     }
     return uses
 }
 
 /**
- * The icons and images that each parameter receives, by `package.function#parameter`, with the key
- * of each one and how many times it is passed.
+ * The icons and images that each parameter receives in all the [files], by
+ * `package.function#parameter`, with the key of each one and how many times it is passed.
  */
-internal fun storyAssetUses(
-    local: List<Map<*, *>>,
-    others: List<File>,
-): Map<String, Map<String, Int>> {
+internal fun storyAssetUses(files: List<CatalogFile>): Map<String, Map<String, Int>> {
     val uses: MutableMap<String, MutableMap<String, Int>> = mutableMapOf()
-    for (entry in local + existing(others)) {
-        for ((parameter, assets) in entry["assetUses"] as? Map<*, *> ?: continue) {
-            val counted: MutableMap<String, Int> =
-                uses.getOrPut(parameter as String) { sortedMapOf() }
-            for ((call, times) in assets as Map<*, *>) {
-                val key: String = StorybookAsset.keyOf(call as String)
-                counted.merge(key, (times as Number).toInt(), Int::plus)
+    for (counted in files.map { it.content.entry("assetUses") }) {
+        for (parameter in counted.keys) {
+            val total: MutableMap<String, Int> = uses.getOrPut(parameter) { sortedMapOf() }
+            val assets: CatalogEntry = counted.entry(parameter)
+            for (call in assets.keys) {
+                total.merge(StorybookAsset.keyOf(call), assets.number(call), Int::plus)
             }
         }
     }
     return uses
 }
-
-/** The catalogs whose source file is still there. */
-private fun existing(catalogs: List<File>): List<Map<*, *>> =
-    catalogs
-        .map { JsonSlurper().parse(it, "UTF-8") as Map<*, *> }
-        .filter { File(it["source"] as String).exists() }
 
 /** The boxes of the filter of Storybook, when something has been [counted]. */
 internal fun StorybookStory.tags(counted: Boolean): List<String> =

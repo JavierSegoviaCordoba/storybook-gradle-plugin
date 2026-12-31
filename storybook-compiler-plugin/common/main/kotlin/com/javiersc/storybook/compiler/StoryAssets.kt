@@ -8,8 +8,9 @@ import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
-import org.jetbrains.kotlin.ir.types.classFqName
 import org.jetbrains.kotlin.ir.util.kotlinFqName
+import org.jetbrains.kotlin.name.FqName
+import org.jetbrains.kotlin.name.render
 
 /**
  * The icons and images of [file], as JSON: its properties that are an `ImageVector` or a `Painter`,
@@ -18,15 +19,19 @@ import org.jetbrains.kotlin.ir.util.kotlinFqName
 @OptIn(UnsafeDuringIrConstructionAPI::class)
 internal fun storyAssets(file: IrFile): List<String> =
     file.declarations.flatMap(::properties).mapNotNull { property ->
-        val name: String = property.name.asString()
-        val owner = property.parent as? IrClass
-        val call: String =
-            if (owner == null) "${file.packageFqName.asString()}.$name"
-            else "${owner.kotlinFqName.asString()}.$name"
-        kind(property)?.let {
-            """{"name":${name.json()},"call":${call.json()},"type":${it.json()},""" +
-                """"public":${isPublic(property)}}"""
-        }
+        val kind: String = kind(property) ?: return@mapNotNull null
+        val owner: IrClass? = property.parent as? IrClass
+        val call: FqName = (owner?.kotlinFqName ?: file.packageFqName).child(property.name)
+        val written: String =
+            listOfNotNull(owner?.shortName, property.name.render()).joinToString(".")
+        jsonObject(
+            "name" to property.name.asString().json(),
+            "call" to call.asString().json(),
+            "kotlin" to call.render().json(),
+            "written" to written.json(),
+            "type" to kind.json(),
+            "public" to "${isPublic(property)}",
+        )
     }
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
@@ -46,7 +51,7 @@ private fun kind(property: IrProperty): String? {
     val isRead: Boolean =
         property.visibility != DescriptorVisibilities.PRIVATE &&
             getter?.parameters?.all { it.kind == IrParameterKind.DispatchReceiver } == true
-    return when (getter?.returnType?.classFqName?.asString().takeIf { isRead }) {
+    return when (getter?.returnType?.fqName.takeIf { isRead }) {
         IMAGE_VECTOR -> "icon"
         PAINTER -> "image"
         else -> null

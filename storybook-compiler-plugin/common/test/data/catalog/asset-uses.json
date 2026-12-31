@@ -1,0 +1,128 @@
+{
+  "source": "Home.kt",
+  "stories": [],
+  "themes": [],
+  "assets": [],
+  "tokens": [],
+  "errors": [],
+  "uses": {
+    "com.example.TopBar": 5
+  },
+  "assetUses": {
+    "com.example.TopBar#icon": {
+      "com.example.Icons.down": 1,
+      "com.example.Icons.up": 2
+    }
+  },
+  "sealed": {}
+}
+{
+  "source": "Icons.kt",
+  "stories": [],
+  "themes": [],
+  "assets": [
+    {
+      "name": "bell",
+      "call": "com.example.Icons.bell",
+      "kotlin": "com.example.Icons.bell",
+      "written": "Icons.bell",
+      "type": "icon",
+      "public": true
+    },
+    {
+      "name": "up",
+      "call": "com.example.Icons.up",
+      "kotlin": "com.example.Icons.up",
+      "written": "Icons.up",
+      "type": "icon",
+      "public": true
+    },
+    {
+      "name": "down",
+      "call": "com.example.Icons.down",
+      "kotlin": "com.example.Icons.down",
+      "written": "Icons.down",
+      "type": "icon",
+      "public": true
+    }
+  ],
+  "tokens": [],
+  "errors": [],
+  "uses": {},
+  "assetUses": {},
+  "sealed": {}
+}
+{
+  "source": "TopBar.kt",
+  "stories": [
+    {
+      "package": "com.example",
+      "function": "TopBar",
+      "kotlin": "com.example.TopBar",
+      "public": true,
+      "group": "",
+      "name": "",
+      "address": "",
+      "parameters": [
+        {
+          "name": "title",
+          "kotlin": "title",
+          "type": "string",
+          "value": "title",
+          "enum": "",
+          "arguments": 0,
+          "changes": "",
+          "nullable": false,
+          "slot": false,
+          "options": [],
+          "written": [],
+          "cases": [],
+          "sample": ""
+        },
+        {
+          "name": "icon",
+          "kotlin": "icon",
+          "type": "icon",
+          "value": "",
+          "enum": "",
+          "arguments": 0,
+          "changes": "",
+          "nullable": true,
+          "slot": false,
+          "options": [],
+          "written": [],
+          "cases": [],
+          "sample": "sampleIcon"
+        },
+        {
+          "name": "actions",
+          "kotlin": "actions",
+          "type": "sample",
+          "value": "",
+          "enum": "",
+          "arguments": 0,
+          "changes": "",
+          "nullable": false,
+          "slot": true,
+          "options": [],
+          "written": [],
+          "cases": [],
+          "sample": "{ Slot(\"actions\") }"
+        }
+      ],
+      "screen": false,
+      "code": "@StoryComponent\u000a@Composable\u000afun TopBar(title: String, icon: ImageVector?, actions: @Composable () -> Unit) = Unit",
+      "kdoc": {
+        "description": "",
+        "parameters": {}
+      }
+    }
+  ],
+  "themes": [],
+  "assets": [],
+  "tokens": [],
+  "errors": [],
+  "uses": {},
+  "assetUses": {},
+  "sealed": {}
+}

@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.ir.types.classFqName
 import org.jetbrains.kotlin.ir.types.getClass
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.kotlinFqName
+import org.jetbrains.kotlin.name.render
 
 /**
  * The tokens of the themes of [file], as JSON: what a public object gives with `@Composable`
@@ -26,10 +27,10 @@ internal fun storyTokens(file: IrFile): List<String> =
                 val type: IrClass? =
                     getter?.takeIf { it.hasAnnotation(StoryIds.composable) }?.returnType?.getClass()
                 val name: String = property.name.asString()
-                val read = "${theme.kotlinFqName.asString()}.$name"
+                val read = "${theme.kotlinName}.${property.name.render()}"
                 val tokens: List<String> = type?.let { tokens(it, "", read, DEPTH) }.orEmpty()
                 if (tokens.isEmpty()) null
-                else """{"name":${name.json()},"tokens":[${tokens.joinToString(",")}]}"""
+                else jsonObject("name" to name.json(), "tokens" to jsonArray(tokens))
             }
         }
 
@@ -42,11 +43,11 @@ private fun tokens(owner: IrClass, prefix: String, read: String, depth: Int): Li
             val type = property.getter?.returnType
             val name: String = property.name.asString()
             val path = "$prefix$name"
-            val call = "$read.$name"
+            val call = "$read.${property.name.render()}"
             val nested: IrClass? = type?.getClass()
             when {
                 type?.classFqName?.asString() in VALUES ->
-                    listOf("""{"name":${path.json()},"read":${call.json()}}""")
+                    listOf(jsonObject("name" to path.json(), "read" to call.json()))
                 // Only the classes of the theme, not the ones of libraries
                 depth > 0 && nested?.packageName == owner.packageName ->
                     tokens(nested, "$path.", call, depth - 1)

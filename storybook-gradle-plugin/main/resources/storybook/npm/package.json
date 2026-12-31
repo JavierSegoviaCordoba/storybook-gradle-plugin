@@ -1,0 +1,16 @@
+{
+  "name": "storybook",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "storybook dev -p 6006 --exact-port -c source/.storybook",
+    "build": "storybook build -o ../site -c source/.storybook",
+    "painter": "vite build --config source/painter.vite.js"
+  },
+  "devDependencies": {
+    "@storybook/addon-docs": "11.1.1",
+    "@storybook/html-vite": "11.1.1",
+    "storybook": "11.1.1",
+    "vite": "8.4.6"
+  }
+}

@@ -2,6 +2,7 @@ package com.javiersc.storybook.compiler
 
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Modality
+import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.expressions.IrExpression
@@ -12,7 +13,6 @@ import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.getClass
 import org.jetbrains.kotlin.ir.types.isMarkedNullable
 import org.jetbrains.kotlin.ir.util.getAnnotation
-import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.name.Name
 
 /** How a type is chosen in Storybook, and the value it has without any other. */
@@ -20,11 +20,13 @@ internal data class StoryControl(
     val type: String,
     val fallback: String,
     val options: List<String> = emptyList(),
+    /** The [options] of an enum as the code that imports it reads. */
+    val written: List<String> = emptyList(),
     val enumClass: String = "",
     /** How many values a callback receives. */
     val arguments: Int = 0,
-    /** The Kotlin of each option of a sealed type, or of what has no control. */
-    val samples: List<String> = emptyList(),
+    /** The Kotlin of what has no control, or empty. */
+    val sample: String = "",
     /** Whether it is shown with something in it although its default of Kotlin is `null`. */
     val fillsNull: Boolean = false,
     /** Whether it receives content, so any component can be chosen for it. */
@@ -116,7 +118,7 @@ internal class StoryControls {
         when (id) {
             // Empty in Storybook is null in the component
             "kotlin.String" -> StoryControl("string?", name, fillsNull = true, nullable = true)
-            in PICTURES -> sample(type, name, fillsNull = true)
+            in ASSET_TYPES -> sample(type, name, fillsNull = true)
             else -> choice(type)?.copy(fillsNull = true)
         }
 
@@ -137,12 +139,12 @@ internal class StoryControls {
                 else -> "sample"
             }
         val sample: String? =
-            if (type.fqName in PICTURES) samples.picture(type) else samples.of(type, name)
+            if (type.fqName in ASSET_TYPES) samples.picture(type) else samples.of(type, name)
         return sample?.let {
             StoryControl(
                 kind,
                 "",
-                samples = listOf(it),
+                sample = it,
                 fillsNull = fillsNull,
                 slot = isSlot(type),
                 nullable = type.isMarkedNullable(),
@@ -154,30 +156,19 @@ internal class StoryControls {
     @OptIn(UnsafeDuringIrConstructionAPI::class)
     private fun choice(type: IrType): StoryControl? {
         val owner = type.getClass() ?: return null
-        val name: String = owner.kotlinFqName.asString()
-        val enum: Boolean = owner.kind == ClassKind.ENUM_CLASS
-        val cases: Map<String, String> =
-            when {
-                enum -> samples.entries(owner).associateWith { "$name.$it" }
-                owner.modality == Modality.SEALED -> samples.sealed(owner)
-                else -> emptyMap()
+        return when {
+            owner.kind == ClassKind.ENUM_CLASS ->
+                choice("enum", owner, samples.entries(owner))
+                    ?.copy(written = samples.writtenEntries(owner))
+            owner.modality == Modality.SEALED -> {
+                val cases = sealedCases(owner).filter { samples.construct(it.owner) != null }
+                choice("sealed", owner, cases.map { it.name })
+                    ?.copy(cases = StoryCases(samples).json(owner))
             }
-        val kind: String = if (enum) "enum" else "sealed"
-        return cases.keys.firstOrNull()?.let { first ->
-            StoryControl(
-                kind,
-                first,
-                cases.keys.toList(),
-                enumClass = name,
-                samples = cases.values.toList(),
-                cases = if (enum) emptyList() else StoryCases(samples).json(owner),
-            )
+            else -> null
         }
     }
-}
 
-private val PICTURES: Set<String> =
-    setOf(
-        "androidx.compose.ui.graphics.vector.ImageVector",
-        "androidx.compose.ui.graphics.painter.Painter",
-    )
+    private fun choice(kind: String, owner: IrClass, options: List<String>): StoryControl? =
+        options.firstOrNull()?.let { StoryControl(kind, it, options, enumClass = owner.kotlinName) }
+}

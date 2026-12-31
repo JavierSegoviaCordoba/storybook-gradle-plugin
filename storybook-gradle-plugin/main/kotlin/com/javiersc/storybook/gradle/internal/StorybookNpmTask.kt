@@ -26,7 +26,7 @@ public abstract class StorybookNpmTask : DefaultTask() {
     @get:Inject protected abstract val exec: ExecOperations
 
     @TaskAction
-    public fun run() {
+    public open fun run() {
         val node = File(node.get())
         exec.exec { spec ->
             spec.workingDir = directory.get().asFile

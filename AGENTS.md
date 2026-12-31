@@ -24,6 +24,10 @@ Neither uses reflection, and both keep project isolation and the configuration c
 3. The `storybook` compilation of wasm links it. The browser loads what Kotlin links as it is, with
    the drawing engine of Compose (`skiko`), in an iframe per story that gets the values by message.
 
+What is the same for every project is a file in `storybook-gradle-plugin/main/resources/storybook`:
+`npm` (the versions of Storybook, with their lock), `web` (its configuration and panels) and
+`painter` (the Kotlin that draws in the browser). Only what depends on the project is generated.
+
 Try a change in a throwaway project outside the repository, with `storybookBuild`, and use the site
 in a browser: a build that passes says nothing about what is seen. With several modules, publish to
 a temporary repository (`publishToMavenLocal -Dmaven.repo.local=… -Ppublishing.nonSemver=true`) and
@@ -44,3 +48,5 @@ The versions are in `gradle/libs.versions.toml`, and the build is configured wit
 - Facts about the code come from the compiler, never from matching generated text.
 - The catalog is read in IR, so nothing runs in the IDE. It runs before the Compose plugin
   (`-Xcompiler-plugin-order`), which rewrites signatures and default values.
+- What the catalog has is tested with the files of `common/test/data/catalog`, a Kotlin one and the
+  JSON it gives.

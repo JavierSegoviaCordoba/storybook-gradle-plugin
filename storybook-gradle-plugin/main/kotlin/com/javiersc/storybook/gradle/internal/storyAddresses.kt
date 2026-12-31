@@ -1,6 +1,20 @@
 package com.javiersc.storybook.gradle.internal
 
 /**
+ * Checks that no two [stories] are the same function: Storybook writes a file for each one, and in
+ * some systems the names of the files don't tell the capital letters.
+ */
+internal fun checkNames(stories: List<StorybookStory>) {
+    val repeated: List<List<StorybookStory>> =
+        stories.groupBy { it.urlKey.lowercase() }.values.filter { it.size > 1 }
+    check(repeated.isEmpty()) {
+        "Each story needs a function with a name of its own in its package, and these ones share " +
+            "it: ${repeated.joinToString { same -> same.joinToString(" and ") { it.id } }}. " +
+            "Rename one, or leave only one of them in Storybook."
+    }
+}
+
+/**
  * Checks the ids that the [stories] ask for: Storybook would change what it doesn't accept, and the
  * links to the id that was asked for would open nothing.
  */
